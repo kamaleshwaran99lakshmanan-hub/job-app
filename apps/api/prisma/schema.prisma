@@ -1,0 +1,218 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AtsType {
+  GREENHOUSE
+  LEVER
+  ASHBY
+  WORKDAY
+  CUSTOM
+  UNKNOWN
+}
+
+enum EmailSource {
+  GMAIL
+  EML
+  PASTE
+}
+
+enum RiskBand {
+  LOW
+  REVIEW
+  HIGH
+}
+
+enum ApplicationStatus {
+  OPENED
+  PREFILLED
+  SUBMITTED
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  tokenCiphertext   String?   @map("token_ciphertext")
+  tokenIv           String?   @map("token_iv")
+  tokenTag          String?   @map("token_tag")
+  tokenKeyVersion   Int       @default(1) @map("token_key_version")
+  gmailHistoryId    String?   @map("gmail_history_id")
+  consentAcceptedAt DateTime? @map("consent_accepted_at")
+  consentVersion    String?   @map("consent_version")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  profile      Profile?
+  targets      UserTargetCompany[]
+  emails       Email[]
+  jobMatches   JobMatch[]
+  applications Application[]
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Profile {
+  id             String   @id @default(cuid())
+  userId         String   @unique @map("user_id")
+  resumeVersions Json     @default("[]") @map("resume_versions")
+  savedAnswers   Json     @default("{}") @map("saved_answers")
+  targetRoles    String[] @map("target_roles")
+  locations      String[]
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profile")
+}
+
+model Company {
+  id             String   @id @default(cuid())
+  name           String
+  officialDomain String   @unique @map("official_domain")
+  careersUrl     String?  @map("careers_url")
+  atsType        AtsType  @default(UNKNOWN) @map("ats_type")
+  atsBoardSlug   String?  @map("ats_board_slug")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  targetedBy UserTargetCompany[]
+  jobs       Job[]
+
+  @@map("companies")
+}
+
+model UserTargetCompany {
+  userId    String   @map("user_id")
+  companyId String   @map("company_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([userId, companyId])
+  @@index([companyId])
+  @@map("user_target_companies")
+}
+
+model Email {
+  id             String      @id @default(cuid())
+  userId         String      @map("user_id")
+  source         EmailSource
+  gmailMessageId String?     @map("gmail_message_id")
+  contentHash    String?     @map("content_hash")
+  sender         String
+  subject        String
+  parsedFields   Json        @map("parsed_fields")
+  receivedAt     DateTime    @map("received_at")
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  riskReport RiskReport?
+
+  @@unique([userId, gmailMessageId])
+  @@index([userId, contentHash])
+  @@map("emails")
+}
+
+model RiskReport {
+  id        String   @id @default(cuid())
+  emailId   String   @unique @map("email_id")
+  score     Int
+  band      RiskBand
+  signals   Json
+  summary   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  email Email @relation(fields: [emailId], references: [id], onDelete: Cascade)
+
+  @@map("risk_reports")
+}
+
+model Job {
+  id          String   @id @default(cuid())
+  companyId   String   @map("company_id")
+  externalId  String   @map("external_id")
+  title       String
+  location    String
+  url         String
+  description String
+  firstSeenAt DateTime @default(now()) @map("first_seen_at")
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at")
+  isActive    Boolean  @default(true) @map("is_active")
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  matches      JobMatch[]
+  applications Application[]
+
+  @@unique([companyId, externalId])
+  @@index([isActive, lastSeenAt])
+  @@map("jobs")
+}
+
+model JobMatch {
+  id              String   @id @default(cuid())
+  jobId           String   @map("job_id")
+  userId          String   @map("user_id")
+  resumeVersionId String?  @map("resume_version_id")
+  fitScore        Int      @map("fit_score")
+  reason          String
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([jobId])
+  @@map("job_matches")
+}
+
+model Application {
+  id            String            @id @default(cuid())
+  jobId         String            @map("job_id")
+  userId        String            @map("user_id")
+  status        ApplicationStatus @default(OPENED)
+  resumeVersion String            @map("resume_version")
+  answers       Json              @default("{}")
+  submittedAt   DateTime?         @map("submitted_at")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([jobId])
+  @@map("applications")
+}
+
+model DomainCache {
+  domain         String   @id
+  ageDays        Int?     @map("age_days")
+  dmarc          String?
+  flags          Json     @default("[]")
+  checkedAt      DateTime @default(now()) @map("checked_at")
+  expiresAt      DateTime @map("expires_at")
+  isFailedLookup Boolean  @default(false) @map("is_failed_lookup")
+
+  @@index([expiresAt])
+  @@map("domain_cache")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  action    String
+  target    String
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}

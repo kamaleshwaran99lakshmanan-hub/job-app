@@ -10,7 +10,10 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm --filter @job-assistant/shared build && pnpm -r typecheck",
     "db:up": "docker compose up -d --wait postgres",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @job-assistant/api exec prisma migrate dev --name init_schema",
+    "db:generate": "pnpm --filter @job-assistant/api exec prisma generate",
+    "db:seed": "pnpm --filter @job-assistant/api exec prisma db seed"
   },
   "devDependencies": {
     "typescript": "~5.9.3"
