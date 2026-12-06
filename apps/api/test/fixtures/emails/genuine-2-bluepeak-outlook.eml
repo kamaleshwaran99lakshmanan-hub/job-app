@@ -1,0 +1,27 @@
+Received: from BN8PR12MB1234.namprd12.prod.outlook.com (2603:10b6:408:1::1) by SJ0PR12MB5678.namprd12.prod.outlook.com with HTTPS; Wed, 4 Dec 2026 09:02:11 +0000
+Authentication-Results: mx.microsoft.com 1; spf=pass (sender IP is 40.107.1.5) smtp.mailfrom=bluepeaksystems.io; dkim=pass (signature was verified) header.d=bluepeaksystems.io; dmarc=pass action=none header.from=bluepeaksystems.io;
+Return-Path: rahul.menon@bluepeaksystems.io
+From: Rahul Menon <rahul.menon@bluepeaksystems.io>
+To: candidate@gmail.com
+Subject: Next steps: Platform Engineer interview with Bluepeak Systems
+Date: Wed, 4 Dec 2026 14:32:00 +0530
+Message-ID: <BN8PR12MB1234ABCD@namprd12.prod.outlook.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+
+Hello,
+
+Thanks for your interest in the Platform Engineer position. Our team reviewed your
+profile and would like to schedule a first-round interview.
+
+Interview format: 1 hour video call on Microsoft Teams
+Join link: https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc
+
+You can review the role and update your application here:
+https://jobs.lever.co/bluepeaksystems/8f2c1d9e-1111-2222-3333-444455556666
+
+Please reply with your availability for next week.
+
+Regards,
+Rahul Menon
+Technical Recruiter | Bluepeak Systems

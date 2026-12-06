@@ -1,0 +1,27 @@
+Delivered-To: candidate@gmail.com
+Return-Path: <recruitment@tcs-hiring.co>
+Received: from mail-wr1-f60.google.com (mail-wr1-f60.google.com. [209.85.221.60])
+        by mx.google.com with ESMTPS id m1si888;
+        Tue, 03 Dec 2026 06:00:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@tcs-hiring.co header.s=google header.b=Lm34NoPq;
+       spf=pass (google.com: domain of recruitment@tcs-hiring.co designates 209.85.221.60 as permitted sender) smtp.mailfrom=recruitment@tcs-hiring.co;
+       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=tcs-hiring.co
+From: TCS Careers <recruitment@tcs-hiring.co>
+To: candidate@gmail.com
+Subject: TCS campus drive - application update
+Date: Tue, 3 Dec 2026 19:30:00 +0530
+Message-ID: <CAFlookalike@mail.gmail.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+
+Dear Candidate,
+
+Your application for the Associate Engineer drive has been received. Complete your
+profile on the portal below to continue:
+
+https://xn--mazon-3ve.com/careers/associate-engineer
+https://amazon-careers-india.com/apply
+
+Regards,
+Recruitment Cell

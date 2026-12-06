@@ -1,0 +1,25 @@
+Delivered-To: candidate@gmail.com
+Return-Path: <careers@zenithtech-solutions.com>
+Received: from mail-wr1-f80.google.com (mail-wr1-f80.google.com. [209.85.221.80])
+        by mx.google.com with ESMTPS id p1si1111;
+        Thu, 05 Dec 2026 08:00:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@zenithtech-solutions.com header.s=google header.b=Yu78IoPl;
+       spf=pass (google.com: domain of careers@zenithtech-solutions.com designates 209.85.221.80 as permitted sender) smtp.mailfrom=careers@zenithtech-solutions.com;
+       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=zenithtech-solutions.com
+From: Zenith Tech Careers <careers@zenithtech-solutions.com>
+To: candidate@gmail.com
+Subject: Offer letter processing - Zenith Tech Solutions
+Date: Thu, 5 Dec 2026 21:30:00 +0530
+Message-ID: <CAFid1@mail.gmail.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+
+Dear Candidate,
+
+Congratulations on your selection at Zenith Tech Solutions. To prepare your offer letter
+and salary account, please send a scanned copy of your Aadhaar card, PAN card number and
+your bank account number with IFSC code by reply to this email.
+
+Regards,
+Onboarding Desk

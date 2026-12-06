@@ -1,0 +1,31 @@
+Delivered-To: candidate@gmail.com
+Received: from smtp.unknown-relay.example (smtp.unknown-relay.example. [203.0.113.55])
+        by mx.google.com with ESMTP id z1si555;
+        Mon, 02 Dec 2026 03:00:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=none;
+       spf=fail (google.com: domain of hr@globalsynergy-careers.com does not designate 203.0.113.55 as permitted sender) smtp.mailfrom=hr@globalsynergy-careers.com;
+       dmarc=fail (p=NONE sp=NONE dis=NONE) header.from=globalsynergy-careers.com
+Return-Path: <hr@globalsynergy-careers.com>
+Received: from localhost (203.0.113.55) by smtp.unknown-relay.example with SMTP; Mon, 2 Dec 2026 11:00:00 +0000
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@globalsynergy-careers.com header.s=default;
+       spf=pass smtp.mailfrom=hr@globalsynergy-careers.com;
+       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=globalsynergy-careers.com
+From: Anita Desai <hr@globalsynergy-careers.com>
+To: candidate@gmail.com
+Subject: Interview shortlist - Global Synergy Solutions
+Date: Mon, 2 Dec 2026 16:30:00 +0530
+Message-ID: <forged-1@globalsynergy-careers.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+
+Dear Candidate,
+
+Your profile has been shortlisted for a Customer Success role at Global Synergy Solutions.
+Our team will contact you after reviewing your resume. Please reply to this email with an
+updated copy of your CV.
+
+Regards,
+Anita Desai
+Global Synergy Solutions

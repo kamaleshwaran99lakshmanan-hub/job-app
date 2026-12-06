@@ -1,0 +1,40 @@
+Delivered-To: candidate@gmail.com
+Received: by 2002:a05:6a10:1234:b0:1c3:aaaa with SMTP id abc123;
+        Tue, 03 Dec 2026 02:14:05 -0800 (PST)
+Return-Path: <maya.iyer@northwindlabs.com>
+Received: from mail-sor-f41.google.com (mail-sor-f41.google.com. [209.85.220.41])
+        by mx.google.com with SMTPS id d9443c01a7336-2150aaaa;
+        Tue, 03 Dec 2026 02:14:05 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@northwindlabs.com header.s=google header.b=Xk3a9dQ1;
+       spf=pass (google.com: domain of maya.iyer@northwindlabs.com designates 209.85.220.41 as permitted sender) smtp.mailfrom=maya.iyer@northwindlabs.com;
+       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=northwindlabs.com
+From: Maya Iyer <maya.iyer@northwindlabs.com>
+To: Candidate <candidate@gmail.com>
+Subject: Interview invitation - Backend Engineer at Northwind Labs
+Date: Tue, 3 Dec 2026 15:44:00 +0530
+Message-ID: <CAK1234@mail.gmail.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+
+Hi Candidate,
+
+Thank you for applying to the Backend Engineer role at Northwind Labs. We'd like to
+invite you to a 45-minute technical conversation with our engineering team.
+
+Proposed slots (IST):
+  - Thursday 5 Dec, 11:00
+  - Friday 6 Dec, 15:30
+
+Please pick a slot using the scheduling link in your application portal:
+https://boards.greenhouse.io/northwindlabs/jobs/4412345
+
+The call will be on Google Meet: https://meet.google.com/abc-defg-hij
+
+A quick note: Northwind Labs never asks candidates for any fees or deposits at any stage
+of hiring. If anyone does, please report it to security@northwindlabs.com.
+
+Best regards,
+Maya Iyer
+Talent Partner, Northwind Labs
+https://www.northwindlabs.com/careers

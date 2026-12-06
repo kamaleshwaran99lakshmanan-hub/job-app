@@ -1,0 +1,27 @@
+Delivered-To: candidate@gmail.com
+Return-Path: <hr@talentfirst-recruit.in>
+Received: from mail-wr1-f70.google.com (mail-wr1-f70.google.com. [209.85.221.70])
+        by mx.google.com with ESMTPS id n1si999;
+        Wed, 04 Dec 2026 07:00:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@talentfirst-recruit.in header.s=google header.b=Rt56UiOp;
+       spf=pass (google.com: domain of hr@talentfirst-recruit.in designates 209.85.221.70 as permitted sender) smtp.mailfrom=hr@talentfirst-recruit.in;
+       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=talentfirst-recruit.in
+From: Talent First HR <hr@talentfirst-recruit.in>
+To: candidate@gmail.com
+Subject: Congratulations - work from home offer
+Date: Wed, 4 Dec 2026 20:30:00 +0530
+Message-ID: <CAFfee1@mail.gmail.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+
+Congratulations! You are selected for a work from home Data Entry position with direct
+selection, no interview required.
+
+To confirm your seat you must pay a refundable security deposit of Rs 4,500 and a registration
+fee of Rs 1,500 through UPI to talentfirst@okaxis. You also need to purchase the company
+laptop kit from our vendor.
+
+Seats are limited. Confirm and pay within 2 hours, today only, or your offer will be cancelled.
+
+Contact our manager on WhatsApp +91 98765 43210 to complete the formalities.
