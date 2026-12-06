@@ -6,7 +6,6 @@ import type {
   ExtractedEmailData,
   RiskReportResponse,
 } from '@job-assistant/shared';
-import { DevUserService } from './dev-user.service';
 import { DomainService } from './domain.service';
 import type { ParsedEmail } from './email.types';
 import { EmailExtractorService } from './email-extractor.service';
@@ -43,23 +42,26 @@ export class EmailCheckService {
     private readonly scoring: RiskScoringService,
     private readonly summary: RiskSummaryService,
     private readonly reports: EmailReportRepository,
-    private readonly devUser: DevUserService,
   ) {}
 
-  async checkEml(buffer: Buffer, options: CheckOptions): Promise<CheckOutcome> {
-    return this.process(await this.parser.parseEml(buffer), options);
+  async checkEml(userId: string, buffer: Buffer, options: CheckOptions): Promise<CheckOutcome> {
+    return this.process(userId, await this.parser.parseEml(buffer), options);
   }
 
-  async checkPaste(input: CheckPasteEmailRequest, options: CheckOptions): Promise<CheckOutcome> {
-    return this.process(this.parser.parsePaste(input), options);
+  async checkPaste(userId: string, input: CheckPasteEmailRequest, options: CheckOptions): Promise<CheckOutcome> {
+    return this.process(userId, this.parser.parsePaste(input), options);
   }
 
-  async getReport(emailId: string): Promise<RiskReportResponse | null> {
-    return this.reports.findByEmailId(await this.devUser.getUserId(), emailId);
+  async getReport(userId: string, emailId: string): Promise<RiskReportResponse | null> {
+    return this.reports.findByEmailId(userId, emailId);
   }
 
-  private async process(email: ParsedEmail, options: CheckOptions): Promise<CheckOutcome> {
-    const userId = await this.devUser.getUserId();
+  /** Returns false when the email does not exist or belongs to someone else. */
+  async deleteEmail(userId: string, emailId: string): Promise<boolean> {
+    return this.reports.deleteByEmailId(userId, emailId);
+  }
+
+  private async process(userId: string, email: ParsedEmail, options: CheckOptions): Promise<CheckOutcome> {
     if (!options.force) {
       const existing = await this.reports.findByContentHash(userId, email.contentHash);
       if (existing) return { report: existing, created: false };
@@ -79,6 +81,7 @@ export class EmailCheckService {
     if (!parsedFields.claimedCompany && extraction?.companyName) {
       parsedFields.claimedCompany = extraction.companyName.slice(0, 200);
     }
+    if (extraction) Object.assign(parsedFields, this.extractedMetadata(extraction, email));
 
     const report = await this.reports.create({
       userId,
@@ -92,6 +95,19 @@ export class EmailCheckService {
       checkerErrors: errors,
     });
     return { report, created: true };
+  }
+
+  /** Validated LLM metadata persisted in parsed_fields. Links must really appear in the email. */
+  private extractedMetadata(extraction: ExtractedEmailData, email: ParsedEmail) {
+    const clip = (v: string | null, max: number): string | null => v?.trim().slice(0, max) || null;
+    const links = [...new Set(extraction.extractedLinks.map((l) => l.trim()).filter((l) => /^https?:\/\//i.test(l) && email.bodyText.includes(l)))]
+      .map((l) => l.slice(0, 500))
+      .slice(0, 20);
+    return {
+      roleTitle: clip(extraction.roleTitle, 200),
+      compensation: clip(extraction.compensation, 200),
+      extractedLinks: links,
+    };
   }
 
   /** Deterministic checkers and LLM extraction run in parallel; no single failure fails the request. */

@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { RiskReportResponseSchema } from '@job-assistant/shared';
-import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
   EMPTY_EXTRACTION,
   FakeLlmClient,
   cleanupSince,
   createTestApp,
+  asUser,
+  createUser,
+  type TestUser,
   fixture,
   oldRdapResponse,
   rdapResponse,
@@ -32,18 +34,21 @@ describe('P4: scoring, LLM resilience and persistence', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let llm: FakeLlmClient;
+  let user: TestUser;
+  const client = () => asUser(app, user);
 
   async function boot(client: FakeLlmClient, settings?: Parameters<typeof createTestApp>[1]) {
     llm = client;
     app = await createTestApp(client, settings);
     prisma = app.get(PrismaService);
+    user = await createUser(app);
     await prisma.domainCache.deleteMany({ where: { domain: { not: 'example.com' } } });
   }
   const closeApp = async () => {
     await cleanupSince(prisma, startedAt);
     await app.close();
   };
-  const post = (path = '/emails/check?force=true') => request(app.getHttpServer()).post(path);
+  const post = (path = '/emails/check?force=true') => client().post(path);
 
   describe('with an LLM that obeys prompt injection', () => {
     beforeAll(async () => {
@@ -208,7 +213,7 @@ describe('P4: scoring, LLM resilience and persistence', () => {
       expect(await prisma.email.count({ where: { contentHash: email.contentHash } })).toBe(1);
 
       // GET returns the identical persisted report.
-      const fetched = await request(app.getHttpServer()).get(`/emails/${report.emailId}/report`).expect(200);
+      const fetched = await client().get(`/emails/${report.emailId}/report`).expect(200);
       expect(fetched.body).toEqual(report);
 
       // ?force=true creates a fresh email + report.
@@ -218,7 +223,7 @@ describe('P4: scoring, LLM resilience and persistence', () => {
     });
 
     it('returns 404 for an unknown email id', async () => {
-      await request(app.getHttpServer()).get('/emails/does-not-exist/report').expect(404);
+      await client().get('/emails/does-not-exist/report').expect(404);
     });
   });
 });

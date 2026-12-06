@@ -11,8 +11,9 @@ export const MAX_EML_BYTES = 5 * 1024 * 1024;
 const HIDDEN_STYLE =
   /(display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d])|font-size\s*:\s*0(?:px|pt|em|rem|%)?\s*(?:;|"|'|$)|max-height\s*:\s*0|height\s*:\s*0(?:px)?\s*;[^"']*overflow\s*:\s*hidden|color\s*:\s*(?:#fff(?:fff)?|white)\b[^"']*font-size\s*:\s*[01]px)/i;
 
-const HR_WORDS =
-  /\b(hr|human|resources?|recruitment|recruiter|recruiting|team|talent|acquisition|careers?|hiring|jobs?|department|dept|staffing|placement)\b/gi;
+/** Role words stripped only from the END of a display name, e.g. "Talent First HR" -> "Talent First". */
+const HR_SUFFIX =
+  /(?:[\s,\-–—|/&]+(?:hr|human resources|recruitment|recruiting|recruiters?|talent acquisition|talent|careers?|hiring|jobs?|staffing|placement|team|department|dept))+\s*$/i;
 
 @Injectable()
 export class EmailParserService {
@@ -191,12 +192,17 @@ function safeHostname(url: string): string | null {
   }
 }
 
-function extractClaimedCompany(displayName: string | null): string | null {
+const HR_LABEL = /^(?:hr|human|resources|recruitment|recruiting|recruiters?|talent|acquisition|careers?|hiring|jobs?|staffing|placement|team|department|dept)$/i;
+
+export function extractClaimedCompany(displayName: string | null): string | null {
   if (!displayName) return null;
-  const piped = /^[^|]+\|\s*(.+)$/.exec(displayName) ?? /\b(?:at|@)\s+(.+)$/i.exec(displayName);
+  const name = displayName.trim();
+  const piped = /^[^|]+\|\s*(.+)$/.exec(name) ?? /\b(?:at|@)\s+(.+)$/i.exec(name);
   if (piped?.[1]) return piped[1].trim() || null;
-  if (!HR_WORDS.test(displayName)) return null;
-  HR_WORDS.lastIndex = 0;
-  const stripped = displayName.replace(HR_WORDS, ' ').replace(/[-–—,()]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return stripped || null;
+  // Only a recognised HR/recruiting suffix signals that the rest is a company name.
+  if (!HR_SUFFIX.test(name)) return null;
+  const company = name.replace(HR_SUFFIX, '').trim();
+  // "HR Team" strips down to "HR": a bare role label is not a company.
+  if (!company || company.split(/\s+/).every((w) => HR_LABEL.test(w))) return null;
+  return company;
 }

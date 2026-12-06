@@ -23,6 +23,10 @@ export const ParsedEmailFieldsSchema = z.object({
   urls: z.array(z.string()),
   urlDomains: z.array(z.string()),
   claimedCompany: z.string().nullable(),
+  // Optional LLM-extracted metadata; absent on reports created before it was persisted.
+  roleTitle: z.string().nullable().optional(),
+  compensation: z.string().nullable().optional(),
+  extractedLinks: z.array(z.string()).optional(),
 });
 export type ParsedEmailFields = z.infer<typeof ParsedEmailFieldsSchema>;
 

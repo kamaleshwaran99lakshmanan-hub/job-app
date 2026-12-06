@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { RiskReportResponseSchema } from '@job-assistant/shared';
-import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { FakeLlmClient, cleanupSince, createTestApp, fixture, oldRdapResponse, triggeredCodes } from './helpers';
+import { FakeLlmClient, cleanupSince, createTestApp, asUser, createUser, type TestUser, fixture, oldRdapResponse, triggeredCodes } from './helpers';
 
 const TEST_COMPANIES = [
   { name: 'Northwind Labs', officialDomain: 'northwindlabs.com' },
@@ -34,6 +33,8 @@ const SCAM: Array<[string, string[], number, string]> = [
 describe('POST /emails/check (fixtures, real Postgres, mocked RDAP + LLM)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let user: TestUser;
+  const client = () => asUser(app, user);
   const llm = new FakeLlmClient();
   const created: string[] = [];
   const startedAt = new Date(Date.now() - 2000);
@@ -41,6 +42,7 @@ describe('POST /emails/check (fixtures, real Postgres, mocked RDAP + LLM)', () =
   beforeAll(async () => {
     app = await createTestApp(llm);
     prisma = app.get(PrismaService);
+    user = await createUser(app);
     for (const c of TEST_COMPANIES) {
       if (!(await prisma.company.findUnique({ where: { officialDomain: c.officialDomain } }))) {
         created.push((await prisma.company.create({ data: { ...c, atsType: 'UNKNOWN' } })).id);
@@ -59,7 +61,7 @@ describe('POST /emails/check (fixtures, real Postgres, mocked RDAP + LLM)', () =
   });
 
   const upload = (name: string) =>
-    request(app.getHttpServer()).post('/emails/check?force=true').attach('file', fixture(name), name);
+    client().post('/emails/check?force=true').attach('file', fixture(name), name);
 
   it.each(GENUINE)('genuine %s scores 0 / LOW with zero signals', async (name) => {
     const res = await upload(name).expect(201);
@@ -86,7 +88,7 @@ describe('POST /emails/check (fixtures, real Postgres, mocked RDAP + LLM)', () =
   });
 
   it('degraded paste mode skips header checks but still catches fee / ID / urgency rules', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await client()
       .post('/emails/check?force=true')
       .send({
         content: 'Pay the registration fee within 2 hours. Also send your Aadhaar card and PAN card number. Message us on WhatsApp.',
@@ -104,7 +106,7 @@ describe('POST /emails/check (fixtures, real Postgres, mocked RDAP + LLM)', () =
   });
 
   it('rejects an .eml larger than 5 MB with 413', async () => {
-    await request(app.getHttpServer())
+    await client()
       .post('/emails/check?force=true')
       .attach('file', Buffer.alloc(5 * 1024 * 1024 + 1, 'a'), 'big.eml')
       .expect(413);
@@ -117,17 +119,17 @@ describe('POST /emails/check (fixtures, real Postgres, mocked RDAP + LLM)', () =
       '--B', 'Content-Type: text/plain; name="x.txt"', 'Content-Disposition: attachment; filename="x.txt"', 'Content-Transfer-Encoding: base64', '',
       Buffer.from('registration fee deposit UPI').toString('base64'), '', '--B--', '',
     ].join('\r\n');
-    const res = await request(app.getHttpServer()).post('/emails/check?force=true').attach('file', Buffer.from(eml), 'a.eml').expect(201);
+    const res = await client().post('/emails/check?force=true').attach('file', Buffer.from(eml), 'a.eml').expect(201);
     expect(triggeredCodes(res.body.signals)).not.toContain('FEE_DEMAND');
   });
 
   it('returns 400 for an empty / invalid payload', async () => {
-    await request(app.getHttpServer()).post('/emails/check').send({}).expect(400);
-    await request(app.getHttpServer()).post('/emails/check').send({ content: '' }).expect(400);
+    await client().post('/emails/check').send({}).expect(400);
+    await client().post('/emails/check').send({ content: '' }).expect(400);
   });
 
   it('keeps GET /health working', async () => {
-    const res = await request(app.getHttpServer()).get('/health').expect(200);
+    const res = await client().get('/health').expect(200);
     expect(res.body).toMatchObject({ status: 'ok', service: 'api' });
   });
 });

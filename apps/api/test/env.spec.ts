@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateEnv } from '../src/config/env';
 
-const base = { DATABASE_URL: 'postgresql://x', API_PORT: '3001' };
+const base = { DATABASE_URL: 'postgresql://x', API_PORT: '3001', JWT_SECRET: 'j'.repeat(40) };
 
 describe('validateEnv', () => {
   it('defaults the OpenAI-compatible LLM settings to local Ollama', () => {
@@ -26,5 +26,32 @@ describe('validateEnv', () => {
   });
   it('still fails fast without DATABASE_URL or API_PORT', () => {
     expect(() => validateEnv({})).toThrow(/DATABASE_URL/);
+  });
+
+  it('requires a JWT_SECRET of at least 32 characters', () => {
+    const { JWT_SECRET: _omit, ...withoutSecret } = base;
+    expect(() => validateEnv(withoutSecret)).toThrow(/JWT_SECRET/);
+    expect(() => validateEnv({ ...base, JWT_SECRET: 'short' })).toThrow(/at least 32/);
+  });
+
+  it('defaults auth settings', () => {
+    expect(validateEnv(base)).toMatchObject({
+      JWT_EXPIRES_IN: '7d',
+      APP_WEB_URL: 'http://localhost:5173',
+      GOOGLE_REDIRECT_URI: 'http://localhost:3001/auth/google/callback',
+      ALLOW_DEV_LOGIN: false,
+      NODE_ENV: 'development',
+    });
+  });
+
+  it('rejects ALLOW_DEV_LOGIN=true in production but allows it in development', () => {
+    expect(() => validateEnv({ ...base, ALLOW_DEV_LOGIN: 'true', NODE_ENV: 'production' })).toThrow(/ALLOW_DEV_LOGIN/);
+    expect(validateEnv({ ...base, ALLOW_DEV_LOGIN: 'true', NODE_ENV: 'development' }).ALLOW_DEV_LOGIN).toBe(true);
+  });
+
+  it('requires Google credentials as a pair and an encryption key alongside them', () => {
+    expect(() => validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/set together/);
+    expect(() => validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's' })).toThrow(/TOKEN_ENCRYPTION_KEY/);
+    expect(validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's', TOKEN_ENCRYPTION_KEY: 'k' }).GOOGLE_CLIENT_ID).toBe('id');
   });
 });

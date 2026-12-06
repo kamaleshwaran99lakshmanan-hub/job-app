@@ -5,7 +5,8 @@ function blankToUndefined<T extends z.ZodType>(schema: T) {
   return z.preprocess((v) => (v === '' ? undefined : v), schema);
 }
 
-export const EnvSchema = z.object({
+export const EnvSchema = z
+  .object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   API_PORT: z.coerce.number().int().positive(),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
@@ -20,7 +21,33 @@ export const EnvSchema = z.object({
       .transform((v) => v === 'true' || v === '1'),
   ),
   TOKEN_ENCRYPTION_KEY: z.string().optional(),
-});
+  NODE_ENV: blankToUndefined(z.enum(['development', 'test', 'production']).default('development')),
+  // Google OAuth (read-only Gmail). All optional: the app runs without Google credentials.
+  GOOGLE_CLIENT_ID: blankToUndefined(z.string().optional()),
+  GOOGLE_CLIENT_SECRET: blankToUndefined(z.string().optional()),
+  GOOGLE_REDIRECT_URI: blankToUndefined(z.string().default('http://localhost:3001/auth/google/callback')),
+  // Sessions.
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  JWT_EXPIRES_IN: blankToUndefined(z.string().default('7d')),
+  APP_WEB_URL: blankToUndefined(z.string().default('http://localhost:5173')),
+  ALLOW_DEV_LOGIN: blankToUndefined(
+    z
+      .enum(['true', 'false', '1', '0'])
+      .default('false')
+      .transform((v) => v === 'true' || v === '1'),
+  ),
+  })
+  .superRefine((env, ctx) => {
+    if (env.ALLOW_DEV_LOGIN && env.NODE_ENV === 'production') {
+      ctx.addIssue({ code: 'custom', path: ['ALLOW_DEV_LOGIN'], message: 'ALLOW_DEV_LOGIN must not be enabled when NODE_ENV=production' });
+    }
+    if ((env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET) && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)) {
+      ctx.addIssue({ code: 'custom', path: ['GOOGLE_CLIENT_SECRET'], message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together' });
+    }
+    if (env.GOOGLE_CLIENT_ID && !env.TOKEN_ENCRYPTION_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['TOKEN_ENCRYPTION_KEY'], message: 'TOKEN_ENCRYPTION_KEY is required when Google OAuth is configured' });
+    }
+  });
 
 export type Env = z.infer<typeof EnvSchema>;
 

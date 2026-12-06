@@ -6,6 +6,29 @@ import { fixture } from './helpers';
 
 const parser = new EmailParserService();
 
+describe('claimed company extraction (HR suffix only at the end)', () => {
+  const company = (sender: string) =>
+    parser.toParsedFields(parser.parsePaste({ source: 'PASTE', content: 'hello', sender })).claimedCompany;
+
+  it('keeps company names that start with an HR-ish word', () => {
+    expect(company('"Talent First HR" <hr@talentfirst.in>')).toBe('Talent First');
+    expect(company('Careers Unlimited Recruiting <x@careers-unlimited.com>')).toBe('Careers Unlimited');
+  });
+  it('strips stacked trailing suffixes', () => {
+    expect(company('"Amazon HR Recruitment" <a@gmail.com>')).toBe('Amazon');
+    expect(company('Acme Talent Acquisition <a@acme.com>')).toBe('Acme');
+    expect(company('Acme Careers <a@acme.com>')).toBe('Acme');
+  });
+  it('handles "X | Company" and "X at Company"', () => {
+    expect(company('Priya | Acme Corp <p@acme.com>')).toBe('Acme Corp');
+    expect(company('Recruiter at Globex <r@globex.com>')).toBe('Globex');
+  });
+  it('returns null for people names and bare HR labels', () => {
+    expect(company('Priya Sharma <p@acme.com>')).toBeNull();
+    expect(company('HR Team <hr@acme.com>')).toBeNull();
+  });
+});
+
 describe('EmailParserService', () => {
   it('parses headers, mailboxes, body, urls and a SHA-256 content hash from .eml', async () => {
     const buf = fixture('genuine-5-adatum-google-replyto.eml');

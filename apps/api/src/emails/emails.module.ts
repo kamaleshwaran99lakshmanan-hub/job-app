@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
 import { LlmModule } from '../llm/llm.module';
-import { DevUserService } from './dev-user.service';
 import { DomainService } from './domain.service';
 import { EmailCheckService } from './email-check.service';
 import { EmailExtractorService } from './email-extractor.service';
@@ -14,7 +14,7 @@ import { RiskSummaryService } from './risk-summary.service';
 import { ScamRulesService } from './scam-rules.service';
 
 @Module({
-  imports: [LlmModule],
+  imports: [AuthModule, LlmModule],
   controllers: [EmailsController],
   providers: [
     EmailParserService,
@@ -26,7 +26,6 @@ import { ScamRulesService } from './scam-rules.service';
     RiskScoringService,
     RiskSummaryService,
     EmailReportRepository,
-    DevUserService,
     EmailCheckService,
   ],
   exports: [EmailCheckService],

@@ -96,6 +96,16 @@ export class EmailReportRepository {
     return this.toResponse(row, false);
   }
 
+  /** Deletes only when the email belongs to the user; cascades to risk_reports. Stores no email content. */
+  async deleteByEmailId(userId: string, emailId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.email.deleteMany({ where: { id: emailId, userId } });
+      if (count === 0) return false;
+      await tx.auditLog.create({ data: { userId, action: 'EMAIL_DELETED', target: emailId, metadata: json({}) } });
+      return true;
+    });
+  }
+
   private toResponse(row: EmailWithReport, deduplicated: boolean): RiskReportResponse {
     const report = row.riskReport;
     if (!report) throw new Error(`Email ${row.id} has no risk report`);
