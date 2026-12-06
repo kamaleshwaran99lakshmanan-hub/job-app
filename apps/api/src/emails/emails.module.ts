@@ -1,13 +1,20 @@
 import { Module } from '@nestjs/common';
+import { LlmModule } from '../llm/llm.module';
+import { DevUserService } from './dev-user.service';
 import { DomainService } from './domain.service';
 import { EmailCheckService } from './email-check.service';
+import { EmailExtractorService } from './email-extractor.service';
 import { EmailParserService } from './email-parser.service';
+import { EmailReportRepository } from './email-report.repository';
 import { EmailsController } from './emails.controller';
 import { HeaderAuthService } from './header-auth.service';
 import { RdapService } from './rdap.service';
+import { RiskScoringService } from './risk-scoring.service';
+import { RiskSummaryService } from './risk-summary.service';
 import { ScamRulesService } from './scam-rules.service';
 
 @Module({
+  imports: [LlmModule],
   controllers: [EmailsController],
   providers: [
     EmailParserService,
@@ -15,6 +22,11 @@ import { ScamRulesService } from './scam-rules.service';
     DomainService,
     RdapService,
     ScamRulesService,
+    EmailExtractorService,
+    RiskScoringService,
+    RiskSummaryService,
+    EmailReportRepository,
+    DevUserService,
     EmailCheckService,
   ],
   exports: [EmailCheckService],

@@ -34,18 +34,7 @@ export const CheckPasteEmailRequestSchema = z.object({
 });
 export type CheckPasteEmailRequest = z.infer<typeof CheckPasteEmailRequestSchema>;
 
-export const RiskReportResponseSchema = z.object({
-  emailId: z.string(),
-  score: z.number().int().min(0).max(100),
-  band: RiskBandSchema,
-  signals: z.array(RiskSignalSchema),
-  summary: z.string(),
-  parsedFields: ParsedEmailFieldsSchema,
-  createdAt: z.string(),
-});
-export type RiskReportResponse = z.infer<typeof RiskReportResponseSchema>;
-
-// ---- P3 preview contract (deterministic checks only, no score/band) ----
+// ---- Deterministic signals & persisted report contract ----
 
 export const SignalSeveritySchema = z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']);
 export type SignalSeverity = z.infer<typeof SignalSeveritySchema>;
@@ -61,12 +50,19 @@ export const CheckerErrorSchema = z.object({
 });
 export type CheckerError = z.infer<typeof CheckerErrorSchema>;
 
-export const EmailCheckPreviewResponseSchema = z.object({
+export const RiskReportResponseSchema = z.object({
+  emailId: z.string(),
+  reportId: z.string(),
   source: EmailSourceSchema,
   degradedMode: z.boolean(),
-  contentHash: z.string().length(64),
+  deduplicated: z.boolean(),
+  score: z.number().int().min(0).max(100),
+  band: RiskBandSchema,
+  recommendedAction: z.string(),
+  summary: z.string(),
   parsedFields: ParsedEmailFieldsSchema,
   signals: z.array(DeterministicSignalSchema),
-  errors: z.array(CheckerErrorSchema),
+  checkerErrors: z.array(CheckerErrorSchema),
+  createdAt: z.string(),
 });
-export type EmailCheckPreviewResponse = z.infer<typeof EmailCheckPreviewResponseSchema>;
+export type RiskReportResponse = z.infer<typeof RiskReportResponseSchema>;

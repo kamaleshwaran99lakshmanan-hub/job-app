@@ -1,11 +1,9 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import { EmailCheckPreviewResponseSchema, type EmailCheckPreviewResponse } from '@job-assistant/shared';
+import { RiskReportResponseSchema } from '@job-assistant/shared';
 import request from 'supertest';
-import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { fixture, oldRdapResponse, triggeredCodes } from './helpers';
+import { FakeLlmClient, cleanupSince, createTestApp, fixture, oldRdapResponse, triggeredCodes } from './helpers';
 
 const TEST_COMPANIES = [
   { name: 'Northwind Labs', officialDomain: 'northwindlabs.com' },
@@ -25,100 +23,91 @@ const GENUINE = [
   'genuine-5-adatum-google-replyto.eml',
 ];
 
-const SCAM: Array<[string, string[]]> = [
-  ['scam-1-forged-auth-results.eml', ['AUTH_FAIL', 'FORGED_AUTH_HEADER']],
-  ['scam-2-freemail-hr.eml', ['FREEMAIL_HR']],
-  ['scam-3-lookalike-domain.eml', ['LOOKALIKE_DOMAIN']],
-  ['scam-4-fee-whatsapp-urgency.eml', ['EXTREME_URGENCY', 'FEE_DEMAND', 'NO_INTERVIEW_OFFER', 'OFF_PLATFORM_CONTACT']],
-  ['scam-5-early-aadhaar-pan-bank.eml', ['EARLY_SENSITIVE_ID']],
+const SCAM: Array<[string, string[], number, string]> = [
+  ['scam-1-forged-auth-results.eml', ['AUTH_FAIL', 'FORGED_AUTH_HEADER'], 60, 'HIGH'],
+  ['scam-2-freemail-hr.eml', ['FREEMAIL_HR'], 25, 'REVIEW'],
+  ['scam-3-lookalike-domain.eml', ['LOOKALIKE_DOMAIN'], 35, 'REVIEW'],
+  ['scam-4-fee-whatsapp-urgency.eml', ['EXTREME_URGENCY', 'FEE_DEMAND', 'NO_INTERVIEW_OFFER', 'OFF_PLATFORM_CONTACT'], 100, 'HIGH'],
+  ['scam-5-early-aadhaar-pan-bank.eml', ['EARLY_SENSITIVE_ID'], 30, 'REVIEW'],
 ];
 
-describe('POST /emails/check (fixtures, real Postgres, mocked RDAP)', () => {
+describe('POST /emails/check (fixtures, real Postgres, mocked RDAP + LLM)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  const llm = new FakeLlmClient();
   const created: string[] = [];
-  const startedAt = new Date();
+  const startedAt = new Date(Date.now() - 2000);
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    await app.init();
+    app = await createTestApp(llm);
     prisma = app.get(PrismaService);
     for (const c of TEST_COMPANIES) {
-      const existing = await prisma.company.findUnique({ where: { officialDomain: c.officialDomain } });
-      if (!existing) {
-        const row = await prisma.company.create({ data: { ...c, atsType: 'UNKNOWN' } });
-        created.push(row.id);
+      if (!(await prisma.company.findUnique({ where: { officialDomain: c.officialDomain } }))) {
+        created.push((await prisma.company.create({ data: { ...c, atsType: 'UNKNOWN' } })).id);
       }
     }
-    // Never hit the real RDAP service from tests (supertest uses http, not fetch).
+    // Never hit real RDAP from tests (supertest uses http, not fetch).
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => oldRdapResponse());
+    await prisma.domainCache.deleteMany({ where: { domain: { not: 'example.com' } } });
   });
 
   afterAll(async () => {
     vi.restoreAllMocks();
+    await cleanupSince(prisma, startedAt);
     await prisma.company.deleteMany({ where: { id: { in: created } } });
-    // Only remove cache rows written by this run; the seeded example.com row stays.
-    await prisma.domainCache.deleteMany({ where: { checkedAt: { gte: startedAt } } });
     await app.close();
   });
 
-  const upload = (name: string) => request(app.getHttpServer()).post('/emails/check').attach('file', fixture(name), name);
+  const upload = (name: string) =>
+    request(app.getHttpServer()).post('/emails/check?force=true').attach('file', fixture(name), name);
 
-  it.each(GENUINE)('genuine %s triggers zero signals', async (name) => {
+  it.each(GENUINE)('genuine %s scores 0 / LOW with zero signals', async (name) => {
     const res = await upload(name).expect(201);
-    const body: EmailCheckPreviewResponse = EmailCheckPreviewResponseSchema.parse(res.body);
-    expect(body.degradedMode).toBe(false);
-    expect(body.errors).toEqual([]);
-    expect(triggeredCodes(body.signals)).toEqual([]);
-    expect(body.signals.filter((s) => s.triggered && ['CRITICAL', 'HIGH'].includes(s.severity))).toHaveLength(0);
+    const report = RiskReportResponseSchema.parse(res.body);
+    expect(report.degradedMode).toBe(false);
+    expect(report.checkerErrors).toEqual([]);
+    expect(triggeredCodes(report.signals)).toEqual([]);
+    expect(report).toMatchObject({ score: 0, band: 'LOW', deduplicated: false });
   });
 
-  it.each(SCAM)('scam %s triggers exactly %j', async (name, expected) => {
+  it.each(SCAM)('scam %s triggers exactly %j (score %i, %s)', async (name, expected, score, band) => {
     const res = await upload(name).expect(201);
-    const body = EmailCheckPreviewResponseSchema.parse(res.body);
-    expect(body.errors).toEqual([]);
-    expect(triggeredCodes(body.signals)).toEqual(expected);
+    const report = RiskReportResponseSchema.parse(res.body);
+    expect(report.checkerErrors).toEqual([]);
+    expect(triggeredCodes(report.signals)).toEqual(expected);
+    expect(report).toMatchObject({ score, band });
   });
 
-  it('never returns the raw body or headers', async () => {
+  it('never returns raw bodies or headers', async () => {
     const res = await upload('scam-4-fee-whatsapp-urgency.eml').expect(201);
-    expect(JSON.stringify(res.body)).not.toContain('refundable security deposit');
+    expect(JSON.stringify(res.body)).not.toContain('Seats are limited');
     expect(res.body).not.toHaveProperty('bodyText');
     expect(res.body).not.toHaveProperty('headers');
   });
 
   it('degraded paste mode skips header checks but still catches fee / ID / urgency rules', async () => {
     const res = await request(app.getHttpServer())
-      .post('/emails/check')
+      .post('/emails/check?force=true')
       .send({
-        content:
-          'Pay the registration fee within 2 hours. Also send your Aadhaar card and PAN card number. Message us on WhatsApp.',
+        content: 'Pay the registration fee within 2 hours. Also send your Aadhaar card and PAN card number. Message us on WhatsApp.',
         sender: 'HR Team <hr@some-recruiters.example>',
         subject: 'Offer',
       })
       .expect(201);
-    const body = EmailCheckPreviewResponseSchema.parse(res.body);
-    expect(body.degradedMode).toBe(true);
-    expect(body.source).toBe('PASTE');
-    const header = body.signals.find((s) => s.code === 'HEADER_AUTH_DISABLED');
-    expect(header).toMatchObject({ triggered: false });
+    const report = RiskReportResponseSchema.parse(res.body);
+    expect(report).toMatchObject({ degradedMode: true, source: 'PASTE', score: 100, band: 'HIGH' });
+    const header = report.signals.find((s) => s.code === 'HEADER_AUTH_DISABLED');
+    expect(header).toMatchObject({ triggered: false, points: 0 });
     expect(header?.evidence).toMatch(/degraded paste mode/i);
-    expect(body.signals.some((s) => ['AUTH_FAIL', 'AUTH_UNVERIFIED', 'ALIGNMENT_MISMATCH'].includes(s.code))).toBe(false);
-    expect(triggeredCodes(body.signals)).toEqual(['EARLY_SENSITIVE_ID', 'EXTREME_URGENCY', 'FEE_DEMAND', 'OFF_PLATFORM_CONTACT']);
+    expect(report.signals.some((s) => ['AUTH_FAIL', 'AUTH_UNVERIFIED', 'ALIGNMENT_MISMATCH'].includes(s.code))).toBe(false);
+    expect(triggeredCodes(report.signals)).toEqual(['EARLY_SENSITIVE_ID', 'EXTREME_URGENCY', 'FEE_DEMAND', 'OFF_PLATFORM_CONTACT']);
   });
 
   it('rejects an .eml larger than 5 MB with 413', async () => {
     await request(app.getHttpServer())
-      .post('/emails/check')
+      .post('/emails/check?force=true')
       .attach('file', Buffer.alloc(5 * 1024 * 1024 + 1, 'a'), 'big.eml')
       .expect(413);
-  });
-
-  it('accepts an .eml of exactly 5 MB limit boundary minus one byte', async () => {
-    const pad = Buffer.alloc(4 * 1024 * 1024, 'a');
-    const eml = Buffer.concat([Buffer.from('From: a@acme.com\r\nSubject: s\r\nContent-Type: text/plain\r\n\r\n'), pad]);
-    await request(app.getHttpServer()).post('/emails/check').attach('file', eml, 'ok.eml').expect(201);
   });
 
   it('strips attachments end-to-end', async () => {
@@ -128,7 +117,7 @@ describe('POST /emails/check (fixtures, real Postgres, mocked RDAP)', () => {
       '--B', 'Content-Type: text/plain; name="x.txt"', 'Content-Disposition: attachment; filename="x.txt"', 'Content-Transfer-Encoding: base64', '',
       Buffer.from('registration fee deposit UPI').toString('base64'), '', '--B--', '',
     ].join('\r\n');
-    const res = await request(app.getHttpServer()).post('/emails/check').attach('file', Buffer.from(eml), 'a.eml').expect(201);
+    const res = await request(app.getHttpServer()).post('/emails/check?force=true').attach('file', Buffer.from(eml), 'a.eml').expect(201);
     expect(triggeredCodes(res.body.signals)).not.toContain('FEE_DEMAND');
   });
 

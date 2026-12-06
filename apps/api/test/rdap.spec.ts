@@ -65,11 +65,11 @@ describe('RdapService (mocked HTTP)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('triggers NEW_DOMAIN below 90 days, not at/above, and never for free-mail', async () => {
+  it('triggers DOMAIN_AGE_LT_90D below 90 days, not at/above, and never for free-mail', async () => {
     const parser = new EmailParserService();
     fetchMock.mockImplementation(async (url: string) => (String(url).includes('brandnew.io') ? rdapBody(12) : rdapBody(90)));
     const young = await service.evaluate(parser.parsePaste({ source: 'PASTE', content: 'x', sender: 'hr@brandnew.io' }));
-    expect(young[0]).toMatchObject({ code: 'NEW_DOMAIN', triggered: true });
+    expect(young[0]).toMatchObject({ code: 'DOMAIN_AGE_LT_90D', triggered: true });
     expect(young[0]?.evidence).toContain('brandnew.io is 12 day(s) old');
 
     const boundary = await service.evaluate(parser.parsePaste({ source: 'PASTE', content: 'x', sender: 'hr@established.io' }));
@@ -84,7 +84,7 @@ describe('RdapService (mocked HTTP)', () => {
     const parser = new EmailParserService();
     fetchMock.mockRejectedValue(new Error('network down'));
     const [signal] = await service.evaluate(parser.parsePaste({ source: 'PASTE', content: 'x', sender: 'hr@somewhere.io' }));
-    expect(signal).toMatchObject({ code: 'NEW_DOMAIN', triggered: false });
+    expect(signal).toMatchObject({ code: 'DOMAIN_AGE_LT_90D', triggered: false });
     expect(signal?.evidence).toContain('Age unavailable');
   });
 });

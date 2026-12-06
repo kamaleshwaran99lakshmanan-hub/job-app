@@ -110,7 +110,7 @@ export class DomainService {
         code: 'LOOKALIKE_DOMAIN',
         label: 'Lookalike / brand-stuffed domain',
         severity: 'HIGH',
-        weight: 35,
+       
         triggered: findings.length > 0,
         evidence: findings.length ? findings.map((f) => f.detail).join('; ') : null,
       }),
@@ -127,7 +127,7 @@ export class DomainService {
       code: 'FREEMAIL_HR',
       label: 'Recruiter/HR identity sent from a free-mail domain',
       severity: 'HIGH',
-      weight: 30,
+     
       triggered,
       evidence: triggered
         ? `Sender uses free-mail domain ${senderDomain} while presenting as HR/recruiter${email.from.name ? ` ("${email.from.name}")` : ''}`

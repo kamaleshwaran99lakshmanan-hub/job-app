@@ -37,18 +37,20 @@ const URGENCY: RegExp[] = [
   /\b(?:confirm|pay|reply|respond|transfer)\b[^.\n]{0,40}\b(?:immediately|right\s+now|asap)\b/gi,
 ];
 
+/** Clause boundaries: a negation only protects the clause it appears in. */
+const CLAUSE_BOUNDARY = /[;.\n]|\b(?:but|however|except|although|though|yet)\b/gi;
+
+export function isNegatedInClause(text: string, matchStart: number): boolean {
+  const prefix = text.slice(Math.max(0, matchStart - 160), matchStart);
+  const clause = prefix.split(CLAUSE_BOUNDARY).pop() ?? '';
+  return NEGATION.test(clause);
+}
+
 function firstUnnegated(text: string, patterns: RegExp[]): string | null {
   for (const pattern of patterns) {
     pattern.lastIndex = 0;
     for (const m of text.matchAll(pattern)) {
-      const start = m.index ?? 0;
-      const sentenceStart = Math.max(
-        text.lastIndexOf('.', start),
-        text.lastIndexOf('\n', start),
-        start - 80,
-        0,
-      );
-      if (NEGATION.test(text.slice(sentenceStart, start))) continue;
+      if (isNegatedInClause(text, m.index ?? 0)) continue;
       return m[0].trim();
     }
   }
@@ -66,11 +68,11 @@ export class ScamRulesService {
     const urgency = firstUnnegated(text, URGENCY);
 
     return [
-      makeSignal({ code: 'FEE_DEMAND', label: 'Fee / deposit / kit / pay-before-joining demand', severity: 'CRITICAL', weight: 50, triggered: !!fee, evidence: fee ? `Matched: "${fee}"` : null }),
-      makeSignal({ code: 'EARLY_SENSITIVE_ID', label: 'Early request for Aadhaar / PAN / bank / passport / OTP', severity: 'HIGH', weight: 35, triggered: !!ids, evidence: ids ? `Matched: "${ids}"` : null }),
-      makeSignal({ code: 'OFF_PLATFORM_CONTACT', label: 'WhatsApp / Telegram contact push', severity: 'MEDIUM', weight: 10, triggered: !!offPlatform, evidence: offPlatform ? `Matched: "${offPlatform}"` : null }),
-      makeSignal({ code: 'NO_INTERVIEW_OFFER', label: 'Direct selection / no interview', severity: 'MEDIUM', weight: 10, triggered: !!noInterview, evidence: noInterview ? `Matched: "${noInterview}"` : null }),
-      makeSignal({ code: 'EXTREME_URGENCY', label: 'Extreme urgency (pay/confirm within hours, today only)', severity: 'MEDIUM', weight: 10, triggered: !!urgency, evidence: urgency ? `Matched: "${urgency}"` : null }),
+      makeSignal({ code: 'FEE_DEMAND', label: 'Fee / deposit / kit / pay-before-joining demand', severity: 'CRITICAL', triggered: !!fee, evidence: fee ? `Matched: "${fee}"` : null }),
+      makeSignal({ code: 'EARLY_SENSITIVE_ID', label: 'Early request for Aadhaar / PAN / bank / passport / OTP', severity: 'HIGH', triggered: !!ids, evidence: ids ? `Matched: "${ids}"` : null }),
+      makeSignal({ code: 'OFF_PLATFORM_CONTACT', label: 'WhatsApp / Telegram contact push', severity: 'MEDIUM', triggered: !!offPlatform, evidence: offPlatform ? `Matched: "${offPlatform}"` : null }),
+      makeSignal({ code: 'NO_INTERVIEW_OFFER', label: 'Direct selection / no interview', severity: 'MEDIUM', triggered: !!noInterview, evidence: noInterview ? `Matched: "${noInterview}"` : null }),
+      makeSignal({ code: 'EXTREME_URGENCY', label: 'Extreme urgency (pay/confirm within hours, today only)', severity: 'MEDIUM', triggered: !!urgency, evidence: urgency ? `Matched: "${urgency}"` : null }),
     ];
   }
 }

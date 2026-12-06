@@ -38,6 +38,17 @@ describe('ScamRulesService', () => {
     expect(run('We never ask candidates for any registration fee or deposit. Do not share your OTP with anyone.')).toEqual([]);
   });
 
+  it('limits negation to the same clause: a later clause still triggers', () => {
+    expect(run('We never ask for fees; however, a refundable laptop deposit is required.')).toContain('FEE_DEMAND');
+    expect(run('We never ask for fees but a refundable laptop deposit is required.')).toContain('FEE_DEMAND');
+    expect(run('We do not charge anything.\nA registration fee is due today.')).toContain('FEE_DEMAND');
+    expect(run('Nothing is required except a security deposit.')).toContain('FEE_DEMAND');
+  });
+
+  it('still honours a negation inside the same clause', () => {
+    expect(run('We will never ask you to pay a registration fee; apply on our site.')).toEqual([]);
+  });
+
   it('does not flag an ordinary interview invitation', () => {
     expect(run('Thanks for applying. We would like to schedule a 45 minute interview next week, within business hours.')).toEqual([]);
   });

@@ -94,10 +94,10 @@ export class RdapService {
     const unknown = results.filter((r) => r.ageDays === null);
     return [
       makeSignal({
-        code: 'NEW_DOMAIN',
+        code: 'DOMAIN_AGE_LT_90D',
         label: `Domain registered less than ${NEW_DOMAIN_DAYS} days ago`,
         severity: 'HIGH',
-        weight: 25,
+       
         triggered: young.length > 0,
         evidence: young.length
           ? young.map((r) => `${r.domain} is ${r.ageDays} day(s) old`).join('; ')

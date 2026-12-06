@@ -60,7 +60,7 @@ export class HeaderAuthService {
           code: 'HEADER_AUTH_DISABLED',
           label: 'Header authentication (SPF/DKIM/DMARC, alignment)',
           severity: 'LOW',
-          weight: 0,
+         
           triggered: false,
           evidence:
             'Degraded paste mode: pasted text carries no verifiable headers, so SPF/DKIM/DMARC and From/Return-Path/Reply-To alignment checks were skipped.',
@@ -119,7 +119,7 @@ export class HeaderAuthService {
   private authFailSignal(r: TrustResolution): DeterministicSignal {
     const label = 'SPF/DKIM/DMARC failure (trusted receiver)';
     if (!r.trusted) {
-      return makeSignal({ code: 'AUTH_FAIL', label, severity: 'HIGH', weight: 30, triggered: false, evidence: 'No trusted Authentication-Results available to evaluate.' });
+      return makeSignal({ code: 'AUTH_FAIL', label, severity: 'HIGH', triggered: false, evidence: 'No trusted Authentication-Results available to evaluate.' });
     }
     const t = r.trusted;
     const failed = (['spf', 'dkim', 'dmarc'] as const).filter((k) => FAIL_RESULTS.has(t[k] ?? ''));
@@ -127,7 +127,7 @@ export class HeaderAuthService {
       code: 'AUTH_FAIL',
       label,
       severity: 'HIGH',
-      weight: 30,
+     
       triggered: failed.length > 0,
       evidence: failed.length
         ? `${r.provider} reported ${failed.map((k) => `${k}=${t[k]}`).join(', ')}`
@@ -140,7 +140,7 @@ export class HeaderAuthService {
       code: 'FORGED_AUTH_HEADER',
       label: 'Conflicting / forged Authentication-Results header',
       severity: 'HIGH',
-      weight: 30,
+     
       triggered: r.conflicting,
       evidence: r.conflicting
         ? `${r.ignored} additional Authentication-Results header(s) claim the same server but contradict the topmost trusted verdict; ignored as likely forged.`
@@ -156,7 +156,7 @@ export class HeaderAuthService {
       code: 'AUTH_UNVERIFIED',
       label: 'Authentication could not be verified (UNVERIFIED_EXTERNAL)',
       severity: 'MEDIUM',
-      weight: 10,
+     
       triggered,
       evidence: triggered
         ? `UNVERIFIED_EXTERNAL: ${r.note ?? 'ambiguous authentication headers'}; any pass claims in the file are not trusted (source ${email.source}).`
@@ -180,7 +180,7 @@ export class HeaderAuthService {
       code: 'ALIGNMENT_MISMATCH',
       label,
       severity: 'MEDIUM',
-      weight: 15,
+     
       triggered: issues.length > 0,
       evidence: issues.length ? issues.join('; ') : null,
     });
