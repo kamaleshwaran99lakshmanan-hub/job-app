@@ -24,6 +24,11 @@ describe('validateEnv', () => {
   it('accepts Groq-style hosted settings', () => {
     expect(validateEnv({ ...base, LLM_BASE_URL: 'https://api.groq.com/openai/v1', LLM_API_KEY: 'gsk_x', LLM_MODEL: 'llama-3.3-70b-versatile' })).toMatchObject({ LLM_API_KEY: 'gsk_x' });
   });
+  it('defaults RESUME_STORAGE_DIR to .data/resumes and accepts an override', () => {
+    expect(validateEnv(base).RESUME_STORAGE_DIR).toBe('.data/resumes');
+    expect(validateEnv({ ...base, RESUME_STORAGE_DIR: '' }).RESUME_STORAGE_DIR).toBe('.data/resumes');
+    expect(validateEnv({ ...base, RESUME_STORAGE_DIR: '/var/resumes' }).RESUME_STORAGE_DIR).toBe('/var/resumes');
+  });
   it('still fails fast without DATABASE_URL or API_PORT', () => {
     expect(() => validateEnv({})).toThrow(/DATABASE_URL/);
   });

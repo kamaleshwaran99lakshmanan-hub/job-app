@@ -8,6 +8,7 @@ import type {
   ExtractedEmailData,
   RiskReportResponse,
 } from '@job-assistant/shared';
+import { AtsCrossCheckService } from '../jobs/ats-cross-check.service';
 import { DomainService } from './domain.service';
 import type { ParsedEmail } from './email.types';
 import { EmailExtractorService } from './email-extractor.service';
@@ -44,6 +45,7 @@ export class EmailCheckService {
     private readonly scoring: RiskScoringService,
     private readonly summary: RiskSummaryService,
     private readonly reports: EmailReportRepository,
+    private readonly atsCrossCheck: AtsCrossCheckService,
   ) {}
 
   async checkEml(userId: string, buffer: Buffer, options: CheckOptions): Promise<CheckOutcome> {
@@ -82,7 +84,7 @@ export class EmailCheckService {
       if (existing) return { report: existing, created: false };
     }
 
-    const { signals, extraction, errors } = await this.analyze(email);
+    const { signals, extraction, errors } = await this.analyze(userId, email);
     const scored = this.scoring.score({ signals, degradedMode: email.degradedMode, extraction });
     const { summary, llmError } = await this.summary.summarize({
       score: scored.score,
@@ -126,20 +128,25 @@ export class EmailCheckService {
   }
 
   /** Deterministic checkers and LLM extraction run in parallel; no single failure fails the request. */
-  private async analyze(email: ParsedEmail): Promise<{
+  private async analyze(userId: string, email: ParsedEmail): Promise<{
     signals: DeterministicSignal[];
     extraction: ExtractedEmailData | null;
     errors: CheckerError[];
   }> {
+    // Started first so the ATS cross-check can use the extracted role title if it arrives in time.
+    const extractionRun = this.extractor.extract(email);
+    const roleTitle = extractionRun.then((e) => e.roleTitle).catch(() => null);
     const checkers: Array<[string, () => DeterministicSignal[] | Promise<DeterministicSignal[]>]> = [
       ['header-auth', () => this.headerAuth.evaluate(email)],
       ['domain', () => this.domain.evaluate(email)],
       ['rdap', () => this.rdap.evaluate(email)],
       ['scam-rules', () => this.rules.evaluate(email)],
+      // Own 3-second budget; never rejects.
+      ['ats-cross-check', () => this.atsCrossCheck.evaluate(userId, email, roleTitle)],
     ];
     const [deterministic, extraction] = await Promise.all([
       Promise.allSettled(checkers.map(async ([, fn]) => fn())),
-      Promise.allSettled([this.extractor.extract(email)]),
+      Promise.allSettled([extractionRun]),
     ]);
 
     const signals: DeterministicSignal[] = [];

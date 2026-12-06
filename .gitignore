@@ -13,3 +13,6 @@ Thumbs.db
 .idea/
 .vscode/
 apps/api/src/generated/
+
+# Local resume PDFs (apps/api/.data by default)
+.data/

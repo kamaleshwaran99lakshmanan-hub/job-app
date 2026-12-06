@@ -4,11 +4,17 @@ import { EmailSourceSchema, RiskBandSchema } from './enums';
 export const SignalWeightSchema = z.number().int().min(0).max(100);
 export type SignalWeight = z.infer<typeof SignalWeightSchema>;
 
+/** Risk signals add points; trust signals such as OFFICIAL_ATS_MATCH subtract them (negative weight). */
+export const SignedSignalWeightSchema = z.number().int().min(-100).max(100);
+
+/** Positive trust signal: an active matching role is listed on the company's official ATS board. */
+export const OFFICIAL_ATS_MATCH = 'OFFICIAL_ATS_MATCH';
+
 export const RiskSignalSchema = z.object({
   code: z.string().min(1),
   label: z.string().min(1),
-  weight: SignalWeightSchema,
-  points: z.number().int().min(0),
+  weight: SignedSignalWeightSchema,
+  points: SignedSignalWeightSchema,
   triggered: z.boolean(),
   evidence: z.string().nullable(),
 });

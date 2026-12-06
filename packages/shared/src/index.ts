@@ -4,3 +4,6 @@ export * from './risk';
 export * from './extraction';
 export * from './auth';
 export * from './inbox';
+export * from './companies';
+export * from './profile';
+export * from './jobs';

@@ -78,6 +78,8 @@ model Company {
   careersUrl     String?  @map("careers_url")
   atsType        AtsType  @default(UNKNOWN) @map("ats_type")
   atsBoardSlug   String?  @map("ats_board_slug")
+  /** Last successful ATS feed fetch; null if never scraped. Drives the 60-minute freshness window. */
+  lastScrapedAt  DateTime? @map("last_scraped_at")
   createdAt      DateTime @default(now()) @map("created_at")
 
   targetedBy UserTargetCompany[]

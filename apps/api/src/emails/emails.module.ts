@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
+import { JobsModule } from '../jobs/jobs.module';
 import { LlmModule } from '../llm/llm.module';
 import { DomainService } from './domain.service';
 import { EmailCheckService } from './email-check.service';
@@ -14,7 +15,7 @@ import { RiskSummaryService } from './risk-summary.service';
 import { ScamRulesService } from './scam-rules.service';
 
 @Module({
-  imports: [AuthModule, LlmModule],
+  imports: [AuthModule, LlmModule, JobsModule],
   controllers: [EmailsController],
   providers: [
     EmailParserService,
