@@ -43,6 +43,8 @@ export const EnvSchema = z
       .regex(/^[a-z_][a-z0-9_]{0,62}$/, 'QUEUE_SCHEMA must be a lowercase SQL identifier')
       .default('pgboss'),
   ),
+  // Public base URL of this API; used to build the absolute signed resume URLs handed to the extension.
+  API_PUBLIC_URL: blankToUndefined(z.string().url().optional()),
   // Where uploaded resume PDFs are kept (local disk; relative paths resolve from the API's working directory).
   RESUME_STORAGE_DIR: blankToUndefined(z.string().default('.data/resumes')),
   ALLOW_DEV_LOGIN: blankToUndefined(

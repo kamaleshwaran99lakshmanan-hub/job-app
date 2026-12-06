@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import {
   MAX_RESUME_BYTES,
   MAX_RESUME_VERSIONS,
@@ -13,6 +13,7 @@ import { Prisma } from '../generated/prisma/client';
 import { JobScrapeService } from '../jobs/job-scrape.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { extractPdfText, hasPdfMagic } from './pdf-text';
+import { ResumeUrlSigner } from './resume-url-signer';
 import { RESUME_STORAGE, type ResumeStorage } from './resume-storage';
 
 const json = (v: unknown): Prisma.InputJsonValue => v as Prisma.InputJsonValue;
@@ -27,6 +28,7 @@ export class ProfileService {
     private readonly prisma: PrismaService,
     @Inject(RESUME_STORAGE) private readonly storage: ResumeStorage,
     private readonly jobs: JobScrapeService,
+    private readonly signer: ResumeUrlSigner,
   ) {}
 
   async get(userId: string): Promise<ProfileResponse> {
@@ -46,6 +48,34 @@ export class ProfileService {
     // Roles/locations decide which jobs are ranked, so rankings are recomputed.
     if (input.targetRoles || input.locations) await this.jobs.enqueueFullMatch(userId);
     return toResponse(row);
+  }
+
+  /** The most recently uploaded resume with its full extracted text, or null when there is none. */
+  async primaryResume(userId: string): Promise<{ version: ResumeVersion; text: string } | null> {
+    const row = await this.prisma.profile.findUnique({ where: { userId }, select: { resumeVersions: true } });
+    const latest = [...parseStored(row?.resumeVersions)].sort((a, b) => Date.parse(a.uploadedAt) - Date.parse(b.uploadedAt)).at(-1);
+    return latest ? { version: toPublicResume(latest), text: latest.extractedText ?? latest.textPreview } : null;
+  }
+
+  /** A 60-second signed download link for one of the user's resumes. */
+  signResumeUrl(userId: string, versionId: string): { url: string; expiresAt: Date } {
+    return this.signer.create(versionId, userId);
+  }
+
+  /**
+   * Validates a signed link and returns the PDF. 403 for a bad or expired signature (nothing else is
+   * revealed), null when the signature is valid but the resume no longer exists.
+   */
+  async readSignedResume(versionId: string, userId: string, exp: number, sig: string): Promise<{ buffer: Buffer; filename: string } | null> {
+    if (this.signer.verify(versionId, userId, exp, sig) !== 'ok') throw new ForbiddenException('Invalid or expired link');
+    const row = await this.prisma.profile.findUnique({ where: { userId }, select: { resumeVersions: true } });
+    const version = parseStored(row?.resumeVersions).find((v) => v.id === versionId);
+    if (!version) return null;
+    try {
+      return { buffer: await this.storage.getBuffer(version.storageKey), filename: version.filename };
+    } catch {
+      return null;
+    }
   }
 
   async addResume(userId: string, file: { buffer: Buffer; originalname: string }, label?: string): Promise<ResumeVersion> {

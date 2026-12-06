@@ -1,0 +1,23 @@
+{
+  "name": "@job-assistant/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@job-assistant/shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.40",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.0",
+    "jsdom": "^31.0.1",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

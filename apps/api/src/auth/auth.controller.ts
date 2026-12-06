@@ -4,6 +4,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   Inject,
@@ -17,7 +18,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Logger } from '@nestjs/common';
-import { AcceptConsentRequestSchema, type AuthMeResponse } from '@job-assistant/shared';
+import { AcceptConsentRequestSchema, type AuthMeResponse, type ExtensionTokenResponse } from '@job-assistant/shared';
 import { parse as parseCookie, serialize } from 'cookie';
 import {
   AUTH_SETTINGS,
@@ -30,7 +31,7 @@ import {
 } from './auth.types';
 import { AuthService, type LoginResult } from './auth.service';
 import { GoogleOAuthClient } from './google-oauth.client';
-import { CurrentUser, JwtAuthGuard } from './jwt-auth.guard';
+import { CurrentUser, ExtensionAccessible, JwtAuthGuard } from './jwt-auth.guard';
 
 const STATE_TTL_SECONDS = 600;
 
@@ -112,8 +113,21 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
+  @ExtensionAccessible()
   me(@CurrentUser() user: AuthUser): Promise<AuthMeResponse> {
     return this.auth.me(user.id);
+  }
+
+  /**
+   * Hands the signed-in user a 7-day token for the browser extension. Only a full web session may mint one:
+   * an extension token cannot issue another (it could otherwise renew itself forever).
+   */
+  @Post('extension-token')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  extensionToken(@CurrentUser() user: AuthUser, @Req() req: HttpRequest): Promise<ExtensionTokenResponse> {
+    if (req.authScope) throw new ForbiddenException('Sign in on the web app to create an extension token');
+    return this.auth.issueExtensionToken(user);
   }
 
   @Post('consent')

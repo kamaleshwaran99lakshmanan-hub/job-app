@@ -6,6 +6,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { DeterministicSignal } from '@job-assistant/shared';
 import { AppModule } from '../src/app.module';
+import { corsOriginCheck } from '../src/config/cors';
 import { LLM_CLIENT, LLM_SETTINGS, type ChatCompletionClient, type ChatRequest, type LlmSettings } from '../src/llm/llm.types';
 import { AUTH_SETTINGS, type AuthSettings } from '../src/auth/auth.types';
 import { GoogleOAuthClient, type GoogleIdentity } from '../src/auth/google-oauth.client';
@@ -162,7 +163,7 @@ export async function createTestApp(
   }
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();
-  if (options.cors) app.enableCors({ origin: 'http://localhost:5173', credentials: true });
+  if (options.cors) app.enableCors({ origin: corsOriginCheck('http://localhost:5173'), credentials: true });
   await app.init();
   if (resumeDir) {
     const close = app.close.bind(app);
@@ -227,6 +228,11 @@ const AUDIT_ACTIONS = [
   'COMPANY_REMOVED',
   'RESUME_UPLOADED',
   'RESUME_DELETED',
+  'EXTENSION_TOKEN_ISSUED',
+  'ANSWER_DRAFTED',
+  'EXTENSION_OPENED',
+  'EXTENSION_PREFILLED',
+  'APPLICATION_SUBMITTED',
 ];
 
 /** Official domains of companies created by tests all end like this. */
