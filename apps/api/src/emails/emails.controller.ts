@@ -14,7 +14,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { CheckPasteEmailRequestSchema, type DeleteEmailResponse, type RiskReportResponse } from '@job-assistant/shared';
+import {
+  CheckPasteEmailRequestSchema,
+  EmailListQuerySchema,
+  type DeleteEmailResponse,
+  type EmailListResponse,
+  type RiskReportResponse,
+} from '@job-assistant/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { EmailCheckService } from './email-check.service';
@@ -41,6 +47,19 @@ export class EmailsController {
       : await this.checks.checkPaste(user.id, parsePaste(body), options);
     res.status(outcome.created ? 201 : 200);
     return outcome.report;
+  }
+
+  /** The caller's checked emails, newest first. Always scoped to the session user. */
+  @Get()
+  list(@CurrentUser() user: AuthUser, @Query() query: Record<string, unknown>): Promise<EmailListResponse> {
+    const parsed = EmailListQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: 'Invalid query parameters',
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      });
+    }
+    return this.checks.listEmails(user.id, parsed.data);
   }
 
   @Get(':id/report')

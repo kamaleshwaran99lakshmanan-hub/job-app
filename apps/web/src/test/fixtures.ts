@@ -1,4 +1,4 @@
-import type { RiskReportResponse } from '@job-assistant/shared';
+import type { AuthMeResponse, EmailListItem, EmailListResponse, RiskReportResponse } from '@job-assistant/shared';
 
 type Sig = RiskReportResponse['signals'][number];
 const sig = (code: string, label: string, severity: Sig['severity'], weight: number, triggered: boolean, evidence: string | null = null): Sig => ({
@@ -67,3 +67,35 @@ export function jsonResponse(body: unknown, status = 200): Response {
 }
 
 export const HEALTH = { status: 'ok', service: 'api', timestamp: '2026-12-06T10:00:00.000Z' };
+
+export function me(overrides: Partial<AuthMeResponse> = {}): AuthMeResponse {
+  return {
+    id: 'user_1',
+    email: 'asha@example.com',
+    gmailConnected: true,
+    consentAcceptedAt: '2026-12-01T09:00:00.000Z',
+    consentVersion: 'v1.0',
+    ...overrides,
+  };
+}
+
+export function listItem(overrides: Partial<EmailListItem> = {}): EmailListItem {
+  return {
+    emailId: 'email_1',
+    reportId: 'report_1',
+    source: 'GMAIL',
+    sender: 'priya@acme.example',
+    subject: 'Interview invitation',
+    receivedAt: '2026-12-05T10:00:00.000Z',
+    score: 12,
+    band: 'LOW',
+    claimedCompany: null,
+    roleTitle: null,
+    compensation: null,
+    ...overrides,
+  };
+}
+
+export function list(items: EmailListItem[], extra: Partial<EmailListResponse> = {}): EmailListResponse {
+  return { items, total: items.length, limit: 20, offset: 0, ...extra };
+}

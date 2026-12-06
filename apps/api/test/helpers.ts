@@ -9,6 +9,17 @@ import { AUTH_SETTINGS, type AuthSettings } from '../src/auth/auth.types';
 import { GoogleOAuthClient, type GoogleIdentity } from '../src/auth/google-oauth.client';
 import { SessionService } from '../src/auth/session.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { TokenCryptoService } from '../src/crypto/token-crypto.service';
+import {
+  GmailApiClient,
+  GmailHistoryExpiredError,
+  GmailMessageNotFoundError,
+  GmailTokenRevokedError,
+  type GmailHistoryResult,
+  type GmailProfile,
+} from '../src/gmail/gmail-api.client';
+import { QueueService } from '../src/queue/queue.service';
+import { QUEUE_SETTINGS, type QueueSendOptions, type QueueSettings } from '../src/queue/queue.types';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 
@@ -96,6 +107,11 @@ export interface TestAppOptions {
   auth?: Partial<AuthSettings>;
   google?: GoogleOAuthClient;
   cors?: boolean;
+  gmail?: GmailApiClient;
+  /** Replaces the whole queue (no pg-boss is started). */
+  queue?: QueueService;
+  /** Overrides the real queue's settings, e.g. { workersEnabled: true }. */
+  queueSettings?: Partial<QueueSettings>;
 }
 
 export async function createTestApp(
@@ -105,6 +121,18 @@ export async function createTestApp(
 ): Promise<INestApplication> {
   const builder = Test.createTestingModule({ imports: [AppModule] }).overrideProvider(LLM_CLIENT).useValue(client);
   if (options.google) builder.overrideProvider(GoogleOAuthClient).useValue(options.google);
+  if (options.gmail) builder.overrideProvider(GmailApiClient).useValue(options.gmail);
+  if (options.queue) builder.overrideProvider(QueueService).useValue(options.queue);
+  if (options.queueSettings) {
+    builder.overrideProvider(QUEUE_SETTINGS).useFactory({
+      factory: () => ({
+        connectionString: process.env.DATABASE_URL as string,
+        schema: process.env.QUEUE_SCHEMA as string,
+        workersEnabled: false,
+        ...options.queueSettings,
+      }),
+    });
+  }
   if (options.auth) {
     builder.overrideProvider(AUTH_SETTINGS).useFactory({
       factory: () => ({
@@ -169,7 +197,14 @@ export class FakeGoogleClient extends GoogleOAuthClient {
   }
 }
 
-const AUDIT_ACTIONS = ['EMAIL_CHECKED', 'EMAIL_DELETED', 'OAUTH_CONNECTED', 'CONSENT_ACCEPTED'];
+const AUDIT_ACTIONS = [
+  'EMAIL_CHECKED',
+  'EMAIL_DELETED',
+  'OAUTH_CONNECTED',
+  'CONSENT_ACCEPTED',
+  'GMAIL_SYNC_COMPLETED',
+  'GMAIL_TOKEN_REVOKED',
+];
 
 /** Removes only rows written by a test run: test users (cascade to emails/reports), audit rows and cached RDAP lookups. */
 export async function cleanupSince(prisma: PrismaService, startedAt: Date): Promise<void> {
@@ -178,4 +213,156 @@ export async function cleanupSince(prisma: PrismaService, startedAt: Date): Prom
   await prisma.user.deleteMany({ where: { email: { endsWith: '@gmail.test' } } });
   await prisma.auditLog.deleteMany({ where: { action: { in: AUDIT_ACTIONS }, createdAt: { gte: startedAt } } });
   await prisma.domainCache.deleteMany({ where: { domain: { not: 'example.com' } } });
+}
+
+// ---------- Gmail sync helpers ----------
+
+export interface RawEmailOptions {
+  from: string;
+  subject: string;
+  body: string;
+  replyTo?: string;
+  messageId?: string;
+  /** Authentication-Results line stamped by the receiving server. Defaults to a passing mx.google.com verdict. */
+  authResults?: string | null;
+  extraHeaders?: Record<string, string>;
+  date?: Date;
+}
+
+/** Builds a minimal RFC 2822 message the way Gmail's `format=raw` would deliver it. */
+export function rawEmail(opts: RawEmailOptions): Buffer {
+  const authResults =
+    opts.authResults === undefined
+      ? 'mx.google.com; dkim=pass header.i=@example.com; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com'
+      : opts.authResults;
+  const lines = [
+    ...(authResults ? [`Authentication-Results: ${authResults}`] : []),
+    `From: ${opts.from}`,
+    'To: me@gmail.test',
+    `Subject: ${opts.subject}`,
+    `Date: ${(opts.date ?? new Date()).toUTCString()}`,
+    `Message-ID: <${opts.messageId ?? randomUUID()}@example.com>`,
+    ...(opts.replyTo ? [`Reply-To: ${opts.replyTo}`] : []),
+    ...Object.entries(opts.extraHeaders ?? {}).map(([k, v]) => `${k}: ${v}`),
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8',
+    '',
+    opts.body,
+  ];
+  return Buffer.from(lines.join('\r\n'), 'utf8');
+}
+
+export const JOB_EMAIL = (tag: string = randomUUID()) =>
+  rawEmail({
+    from: 'Priya Nair <priya@acme-robotics.example>',
+    subject: `Interview invitation for Backend Engineer ${tag}`,
+    body: `Hello, I am a recruiter at Acme Robotics. We would like to schedule an interview for the Backend Engineer role. Reference ${tag}.`,
+  });
+
+export const PROMO_EMAIL = (tag: string = randomUUID()) =>
+  rawEmail({
+    from: 'Deals <offers@shopmart.example>',
+    subject: `Flash sale: 50% off everything ${tag}`,
+    body: 'Limited time offer. Use coupon SAVE50 at checkout. Unsubscribe any time.',
+    extraHeaders: { 'List-Unsubscribe': '<mailto:unsub@shopmart.example>' },
+  });
+
+/** Scriptable Gmail API. Records every call; never touches the network. */
+export class FakeGmailClient extends GmailApiClient {
+  messages = new Map<string, Buffer>();
+  profile: GmailProfile = { emailAddress: 'me@gmail.test', historyId: '1000' };
+  /** Result of listHistory, or an error to throw. */
+  history: GmailHistoryResult | Error = { messageIds: [], historyId: '1000' };
+  recent: string[] = [];
+  refreshError: Error | null = null;
+  failingMessages = new Map<string, Error>();
+
+  readonly refreshCalls: string[] = [];
+  readonly historyCalls: string[] = [];
+  readonly recentCalls: Array<{ query: string | undefined; maxResults: number | undefined }> = [];
+  readonly rawCalls: string[] = [];
+  profileCalls = 0;
+
+  async refreshAccessToken(refreshToken: string): Promise<string> {
+    this.refreshCalls.push(refreshToken);
+    if (this.refreshError) throw this.refreshError;
+    return 'fake-access-token';
+  }
+
+  async getProfile(): Promise<GmailProfile> {
+    this.profileCalls++;
+    return this.profile;
+  }
+
+  async listHistory(_accessToken: string, startHistoryId: string): Promise<GmailHistoryResult> {
+    this.historyCalls.push(startHistoryId);
+    if (this.history instanceof Error) throw this.history;
+    return this.history;
+  }
+
+  async listRecentMessages(_accessToken: string, query?: string, maxResults?: number): Promise<string[]> {
+    this.recentCalls.push({ query, maxResults });
+    return this.recent;
+  }
+
+  async getRawMessage(_accessToken: string, messageId: string): Promise<Buffer> {
+    this.rawCalls.push(messageId);
+    const failure = this.failingMessages.get(messageId);
+    if (failure) throw failure;
+    const raw = this.messages.get(messageId);
+    if (!raw) throw new GmailMessageNotFoundError();
+    return raw;
+  }
+
+  add(id: string, raw: Buffer): string {
+    this.messages.set(id, raw);
+    return id;
+  }
+}
+
+export { GmailHistoryExpiredError, GmailTokenRevokedError };
+
+/** Stand-in for QueueService that records sends and never starts pg-boss. */
+export class FakeQueueService {
+  workersEnabled = false;
+  readonly sent: Array<{ queue: string; data: object; options: QueueSendOptions }> = [];
+  /** Keys currently "waiting": a repeat send with the same singletonKey returns null like pg-boss's short policy. */
+  private readonly waiting = new Set<string>();
+
+  async declare(): Promise<void> {}
+  async onModuleInit(): Promise<void> {}
+  async onModuleDestroy(): Promise<void> {}
+  async work(): Promise<void> {}
+  async schedule(): Promise<void> {}
+
+  async send(queue: string, data: object, options: QueueSendOptions = {}): Promise<string | null> {
+    this.sent.push({ queue, data, options });
+    if (options.singletonKey) {
+      if (this.waiting.has(options.singletonKey)) return null;
+      this.waiting.add(options.singletonKey);
+    }
+    return `job-${this.sent.length}`;
+  }
+}
+
+/** Gives a user an encrypted refresh token and (optionally) consent, like a finished OAuth + consent flow. */
+export async function connectGmail(
+  app: INestApplication,
+  user: { id: string },
+  opts: { consent?: boolean; refreshToken?: string; historyId?: string | null } = {},
+): Promise<string> {
+  const refreshToken = opts.refreshToken ?? `1//refresh-${randomUUID()}`;
+  const enc = await app.get(TokenCryptoService).encrypt(refreshToken);
+  await app.get(PrismaService).user.update({
+    where: { id: user.id },
+    data: {
+      tokenCiphertext: enc.ciphertext,
+      tokenIv: enc.iv,
+      tokenTag: enc.tag,
+      tokenKeyVersion: enc.keyVersion,
+      gmailHistoryId: opts.historyId ?? null,
+      ...(opts.consent === false ? {} : { consentAcceptedAt: new Date(), consentVersion: 'v1.0' }),
+    },
+  });
+  return refreshToken;
 }

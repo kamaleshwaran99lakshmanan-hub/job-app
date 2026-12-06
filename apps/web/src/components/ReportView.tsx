@@ -106,6 +106,8 @@ function MetadataCard({ report }: { report: RiskReportResponse }) {
         {f.replyToEmail && <Row label="Reply-To">{f.replyToEmail}</Row>}
         <Row label="Subject">{f.subject || <span className="muted">none</span>}</Row>
         <Row label="Claimed company">{f.claimedCompany ?? <span className="muted">not detected</span>}</Row>
+        {f.roleTitle !== undefined && <Row label="Role">{f.roleTitle ?? <span className="muted">not detected</span>}</Row>}
+        {f.compensation !== undefined && <Row label="Compensation">{f.compensation ?? <span className="muted">not detected</span>}</Row>}
         <Row label="Links">
           {f.urls.length === 0 ? (
             <span className="muted">none found</span>

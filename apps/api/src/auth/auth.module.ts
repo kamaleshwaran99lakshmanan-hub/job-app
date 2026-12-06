@@ -41,6 +41,6 @@ import { SessionService } from './session.service';
     AuthService,
     JwtAuthGuard,
   ],
-  exports: [JwtAuthGuard, SessionService, AuthService],
+  exports: [JwtAuthGuard, SessionService, AuthService, GOOGLE_SETTINGS],
 })
 export class AuthModule {}

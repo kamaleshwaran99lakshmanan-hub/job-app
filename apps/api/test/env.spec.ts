@@ -54,4 +54,10 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's' })).toThrow(/TOKEN_ENCRYPTION_KEY/);
     expect(validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's', TOKEN_ENCRYPTION_KEY: 'k' }).GOOGLE_CLIENT_ID).toBe('id');
   });
+
+  it('defaults the queue to enabled workers in the pgboss schema and validates the schema name', () => {
+    expect(validateEnv(base)).toMatchObject({ QUEUE_WORKERS_ENABLED: true, QUEUE_SCHEMA: 'pgboss' });
+    expect(validateEnv({ ...base, QUEUE_WORKERS_ENABLED: 'false', QUEUE_SCHEMA: '' })).toMatchObject({ QUEUE_WORKERS_ENABLED: false, QUEUE_SCHEMA: 'pgboss' });
+    expect(() => validateEnv({ ...base, QUEUE_SCHEMA: 'x; drop schema public' })).toThrow(/QUEUE_SCHEMA/);
+  });
 });

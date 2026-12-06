@@ -28,6 +28,6 @@ import { ScamRulesService } from './scam-rules.service';
     EmailReportRepository,
     EmailCheckService,
   ],
-  exports: [EmailCheckService],
+  exports: [EmailCheckService, EmailParserService],
 })
 export class EmailsModule {}

@@ -30,6 +30,19 @@ export const EnvSchema = z
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_EXPIRES_IN: blankToUndefined(z.string().default('7d')),
   APP_WEB_URL: blankToUndefined(z.string().default('http://localhost:5173')),
+  // Background queue (pg-boss in its own Postgres schema; no Redis).
+  QUEUE_WORKERS_ENABLED: blankToUndefined(
+    z
+      .enum(['true', 'false', '1', '0'])
+      .default('true')
+      .transform((v) => v === 'true' || v === '1'),
+  ),
+  QUEUE_SCHEMA: blankToUndefined(
+    z
+      .string()
+      .regex(/^[a-z_][a-z0-9_]{0,62}$/, 'QUEUE_SCHEMA must be a lowercase SQL identifier')
+      .default('pgboss'),
+  ),
   ALLOW_DEV_LOGIN: blankToUndefined(
     z
       .enum(['true', 'false', '1', '0'])

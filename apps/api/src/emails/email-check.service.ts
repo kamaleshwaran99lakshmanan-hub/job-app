@@ -3,6 +3,8 @@ import type {
   CheckerError,
   CheckPasteEmailRequest,
   DeterministicSignal,
+  EmailListQuery,
+  EmailListResponse,
   ExtractedEmailData,
   RiskReportResponse,
 } from '@job-assistant/shared';
@@ -50,6 +52,19 @@ export class EmailCheckService {
 
   async checkPaste(userId: string, input: CheckPasteEmailRequest, options: CheckOptions): Promise<CheckOutcome> {
     return this.process(userId, this.parser.parsePaste(input), options);
+  }
+
+  /** Scores an already-parsed email (used by Gmail sync after the pre-filter). */
+  async checkParsed(userId: string, email: ParsedEmail, options: CheckOptions): Promise<CheckOutcome> {
+    return this.process(userId, email, options);
+  }
+
+  async listEmails(userId: string, query: EmailListQuery): Promise<EmailListResponse> {
+    return this.reports.list(userId, query);
+  }
+
+  async existingGmailIds(userId: string, messageIds: string[]): Promise<Set<string>> {
+    return this.reports.existingGmailIds(userId, messageIds);
   }
 
   async getReport(userId: string, emailId: string): Promise<RiskReportResponse | null> {
