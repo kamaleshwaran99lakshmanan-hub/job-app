@@ -1,0 +1,34 @@
+Delivered-To: candidate@gmail.com
+Return-Path: <careers@adatumcorp.com>
+Received: from mail-wr1-f50.google.com (mail-wr1-f50.google.com. [209.85.221.50])
+        by mx.google.com with ESMTPS id x12si9988;
+        Sat, 07 Dec 2026 04:00:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@adatumcorp.com header.s=google header.b=ZxCv9876;
+       spf=pass (google.com: domain of careers@adatumcorp.com designates 209.85.221.50 as permitted sender) smtp.mailfrom=careers@adatumcorp.com;
+       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=adatumcorp.com
+From: Karthik Rao <careers@adatumcorp.com>
+Reply-To: Karthik Rao <karthik.rao@adatumcorp.com>
+To: candidate@gmail.com
+Subject: Your application for Product Designer - Adatum Corp
+Date: Sat, 7 Dec 2026 17:30:00 +0530
+Message-ID: <CAFx9988@mail.gmail.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+
+Hi Candidate,
+
+We enjoyed reviewing your portfolio and would like to move forward with a design
+interview. It will include a short portfolio walk-through and a conversation with
+two members of the design team.
+
+Please submit your availability through our application page:
+https://jobs.ashbyhq.com/adatumcorp/7a1b2c3d-aaaa-bbbb-cccc-ddddeeeeffff
+
+If you have accessibility needs for the interview, reply to this email and we will
+accommodate them.
+
+Thanks,
+Karthik Rao
+Hiring Manager, Adatum Corp
+https://www.adatumcorp.com

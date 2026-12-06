@@ -1,0 +1,43 @@
+Delivered-To: candidate@gmail.com
+Received: from o1.mail.greenhouse.io (o1.mail.greenhouse.io. [167.89.1.1])
+        by mx.google.com with ESMTPS id q1si123;
+        Thu, 05 Dec 2026 01:20:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@fabrikamtech.com header.s=greenhouse header.b=AbCd1234;
+       spf=pass (google.com: domain of bounce@em123.greenhouse-mail.io designates 167.89.1.1 as permitted sender) smtp.mailfrom=bounce@em123.greenhouse-mail.io;
+       dmarc=pass (p=QUARANTINE sp=QUARANTINE dis=NONE) header.from=fabrikamtech.com
+Return-Path: <bounce@em123.greenhouse-mail.io>
+From: Fabrikam Tech Recruiting <recruiting@fabrikamtech.com>
+Reply-To: Fabrikam Tech Recruiting <recruiting@fabrikamtech.com>
+To: candidate@gmail.com
+Subject: Thank you for applying to Fabrikam Tech
+Date: Thu, 5 Dec 2026 14:50:00 +0530
+Message-ID: <greenhouse.123456@fabrikamtech.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="BOUNDARY123"
+
+--BOUNDARY123
+Content-Type: text/plain; charset="UTF-8"
+
+Hi Candidate,
+
+Thanks for applying to the Senior Data Engineer position at Fabrikam Tech. We have
+received your application and a recruiter will be in touch within the next week.
+
+You can check your application status at any time:
+https://boards.greenhouse.io/fabrikamtech/jobs/5566778
+
+Learn more about us: https://www.fabrikamtech.com/careers
+
+- The Fabrikam Tech Recruiting Team
+--BOUNDARY123
+Content-Type: text/html; charset="UTF-8"
+
+<html><body>
+<p>Hi Candidate,</p>
+<p>Thanks for applying to the Senior Data Engineer position at Fabrikam Tech. We have received your application and a recruiter will be in touch within the next week.</p>
+<p><a href="https://boards.greenhouse.io/fabrikamtech/jobs/5566778">Check your application status</a></p>
+<p style="display:none">free registration fee laptop kit pay now UPI</p>
+<p>- The Fabrikam Tech Recruiting Team</p>
+</body></html>
+--BOUNDARY123--

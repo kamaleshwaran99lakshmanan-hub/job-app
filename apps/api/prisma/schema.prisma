@@ -120,13 +120,15 @@ model Email {
 }
 
 model RiskReport {
-  id        String   @id @default(cuid())
-  emailId   String   @unique @map("email_id")
-  score     Int
-  band      RiskBand
-  signals   Json
-  summary   String
-  createdAt DateTime @default(now()) @map("created_at")
+  id                String   @id @default(cuid())
+  emailId           String   @unique @map("email_id")
+  score             Int
+  band              RiskBand
+  signals           Json
+  summary           String
+  recommendedAction String   @default("") @map("recommended_action")
+  checkerErrors     Json     @default("[]") @map("checker_errors")
+  createdAt         DateTime @default(now()) @map("created_at")
 
   email Email @relation(fields: [emailId], references: [id], onDelete: Cascade)
 

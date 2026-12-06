@@ -1,48 +1,110 @@
-import { useEffect, useState } from 'react';
-import { HealthResponseSchema, type HealthResponse } from '@job-assistant/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RiskReportResponse } from '@job-assistant/shared';
+import { checkEmlFile, checkPastedEmail, getReport } from './api/client';
+import { errorMessage } from './api/errors';
+import { Header } from './components/Header';
+import { InputPanel, type Submission } from './components/InputPanel';
+import { ReportView } from './components/ReportView';
+import { readReportParam, writeReportParam } from './lib/report-url';
 
-type State =
-  | { kind: 'loading' }
-  | { kind: 'ok'; data: HealthResponse }
-  | { kind: 'error'; message: string };
+type View =
+  | { kind: 'idle' }
+  | { kind: 'loading'; label: string }
+  | { kind: 'report'; report: RiskReportResponse }
+  | { kind: 'error'; message: string; origin: 'check' | 'load' };
 
-const API_URL = import.meta.env.VITE_API_URL;
+const runSubmission = (s: Submission, force: boolean) =>
+  s.type === 'eml' ? checkEmlFile(s.file, { force }) : checkPastedEmail(s.input, { force });
 
 export function App() {
-  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [view, setView] = useState<View>({ kind: 'idle' });
+  const lastSubmission = useRef<Submission | null>(null);
+  const requestId = useRef(0);
+  const busy = view.kind === 'loading';
 
-  useEffect(() => {
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const res = await fetch(`${API_URL}/health`, { signal: controller.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = HealthResponseSchema.parse(await res.json());
-        setState({ kind: 'ok', data });
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        setState({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+  const loadById = useCallback(async (id: string) => {
+    const current = ++requestId.current;
+    setView({ kind: 'loading', label: 'Loading saved report…' });
+    try {
+      const report = await getReport(id);
+      if (current === requestId.current) setView({ kind: 'report', report });
+    } catch (err) {
+      if (current === requestId.current) {
+        setView({ kind: 'error', origin: 'load', message: errorMessage(err) });
       }
-    })();
-    return () => controller.abort();
+    }
   }, []);
 
+  const submit = useCallback(async (submission: Submission, force = false) => {
+    const current = ++requestId.current;
+    lastSubmission.current = submission;
+    setView({ kind: 'loading', label: force ? 'Re-running a fresh check…' : 'Running checks…' });
+    try {
+      const report = await runSubmission(submission, force);
+      if (current !== requestId.current) return;
+      writeReportParam(report.emailId);
+      setView({ kind: 'report', report });
+    } catch (err) {
+      if (current === requestId.current) {
+        setView({ kind: 'error', origin: 'check', message: errorMessage(err) });
+      }
+    }
+  }, []);
+
+  const reset = useCallback(() => {
+    requestId.current++;
+    lastSubmission.current = null;
+    writeReportParam(null);
+    setView({ kind: 'idle' });
+  }, []);
+
+  // Deep link on first load, and back/forward navigation.
+  useEffect(() => {
+    const sync = () => {
+      const id = readReportParam();
+      if (id) void loadById(id);
+      else setView({ kind: 'idle' });
+    };
+    sync();
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, [loadById]);
+
+  const rerun = lastSubmission.current ? () => void submit(lastSubmission.current as Submission, true) : undefined;
+
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', maxWidth: 480, margin: '4rem auto', padding: '0 1rem' }}>
-      <h1>Job Application Assistant</h1>
-      <h2>API status</h2>
-      {state.kind === 'loading' && <p>Checking…</p>}
-      {state.kind === 'error' && <p style={{ color: '#b00020' }}>API unreachable: {state.message}</p>}
-      {state.kind === 'ok' && (
-        <dl>
-          <dt>Status</dt>
-          <dd style={{ color: '#0a7d33' }}>{state.data.status}</dd>
-          <dt>Service</dt>
-          <dd>{state.data.service}</dd>
-          <dt>Timestamp</dt>
-          <dd>{state.data.timestamp}</dd>
-        </dl>
-      )}
-    </main>
+    <div className="shell">
+      <Header />
+      <main>
+        <InputPanel busy={busy} onSubmit={(s) => void submit(s)} />
+        <div aria-live="polite" aria-busy={busy}>
+          {view.kind === 'loading' && (
+            <div className="card loading" role="status">
+              <span className="spinner" aria-hidden="true" /> {view.label}
+            </div>
+          )}
+          {view.kind === 'error' && (
+            <div className="banner banner-error" role="alert">
+              <span>{view.message}</span>
+              {view.origin === 'load' && (
+                <button type="button" className="btn btn-secondary btn-small" onClick={reset}>
+                  Start a new check
+                </button>
+              )}
+            </div>
+          )}
+          {view.kind === 'report' && (
+            <>
+              <div className="report-actions">
+                <button type="button" className="btn btn-ghost btn-small" onClick={reset}>
+                  ← New check
+                </button>
+              </div>
+              <ReportView report={view.report} onRerun={rerun} busy={busy} />
+            </>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }

@@ -1,0 +1,27 @@
+Delivered-To: candidate@gmail.com
+Return-Path: <hello@sproutly.io>
+Received: from mail-wr1-f95.google.com (mail-wr1-f95.google.com. [209.85.221.95])
+        by mx.google.com with ESMTPS id r1si3333;
+        Sat, 07 Dec 2026 03:00:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@sproutly.io header.s=google header.b=Ab12CdEf;
+       spf=pass (google.com: domain of hello@sproutly.io designates 209.85.221.95 as permitted sender) smtp.mailfrom=hello@sproutly.io;
+       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=sproutly.io
+From: Nisha Verma <hello@sproutly.io>
+To: candidate@gmail.com
+Subject: Intro call - Founding Engineer at Sproutly
+Date: Sat, 7 Dec 2026 16:30:00 +0530
+Message-ID: <CAFsprout1@mail.gmail.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+
+Hi there,
+
+I'm Nisha, co-founder of Sproutly, a small seed-stage startup. We saw your GitHub work and
+would love a 30-minute intro call about our Founding Engineer role.
+
+Book a time that works for you: https://cal.com/nisha-sproutly/intro
+More about us: https://sproutly.io
+
+Cheers,
+Nisha

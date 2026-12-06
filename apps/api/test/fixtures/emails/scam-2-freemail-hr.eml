@@ -1,0 +1,24 @@
+Delivered-To: candidate@gmail.com
+Return-Path: <amazon.hr.recruitment2024@gmail.com>
+Received: from mail-sor-f31.google.com (mail-sor-f31.google.com. [209.85.220.31])
+        by mx.google.com with SMTPS id k1si777;
+        Mon, 02 Dec 2026 05:00:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@gmail.com header.s=20230601 header.b=Qw12ErTy;
+       spf=pass (google.com: domain of amazon.hr.recruitment2024@gmail.com designates 209.85.220.31 as permitted sender) smtp.mailfrom=amazon.hr.recruitment2024@gmail.com;
+       dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com
+From: "Amazon HR Recruitment" <amazon.hr.recruitment2024@gmail.com>
+To: candidate@gmail.com
+Subject: Job offer - Amazon Operations Associate
+Date: Mon, 2 Dec 2026 18:30:00 +0530
+Message-ID: <CAFreemail1@mail.gmail.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+
+Hello,
+
+We reviewed your profile and have an opening for an Operations Associate. Please reply
+with your latest resume and your current location so our recruitment team can proceed.
+
+Regards,
+HR Department

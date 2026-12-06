@@ -6,7 +6,7 @@ import type { Env } from './config/env';
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   const config = app.get<ConfigService<Env, true>>(ConfigService);
-  app.enableCors({ origin: config.get('CORS_ORIGIN', { infer: true }) });
+  app.enableCors({ origin: config.get('CORS_ORIGIN', { infer: true }), credentials: true });
   const port = config.get('API_PORT', { infer: true });
   await app.listen(port);
   console.log(`API listening on http://localhost:${port}`);
