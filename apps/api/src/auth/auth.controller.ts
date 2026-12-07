@@ -50,13 +50,15 @@ export class AuthController {
   startGoogle(@Res({ passthrough: true }) res: HttpResponse): { url: string; statusCode: number } {
     if (!this.google.isConfigured()) throw new ServiceUnavailableException('Google sign-in is not configured');
     const state = randomBytes(32).toString('base64url');
+    // Path "/" on purpose: behind a reverse proxy that serves the API under a prefix (Vercel /api/*),
+    // the browser sees /api/auth/google/callback, which a "/auth/google" cookie path would never match.
     res.setHeader(
       'Set-Cookie',
       serialize(OAUTH_STATE_COOKIE, state, {
         httpOnly: true,
         sameSite: 'lax',
         secure: this.settings.production,
-        path: '/auth/google',
+        path: '/',
         maxAge: STATE_TTL_SECONDS,
       }),
     );
@@ -74,7 +76,7 @@ export class AuthController {
   ): Promise<{ url: string; statusCode: number }> {
     const cookies = parseCookie(String(req.headers.cookie ?? ''));
     const expected = cookies[OAUTH_STATE_COOKIE];
-    const clearState = this.cookie(OAUTH_STATE_COOKIE, '', { path: '/auth/google', maxAge: 0 });
+    const clearState = this.cookie(OAUTH_STATE_COOKIE, '', { path: '/', maxAge: 0 });
 
     if (!expected || !state || !safeEqual(expected, state)) {
       res.setHeader('Set-Cookie', clearState);
