@@ -10,6 +10,16 @@ export interface ResumeStorage {
   getStream(key: string): Promise<Readable>;
   /** Deleting a key that does not exist is not an error. */
   delete(key: string): Promise<void>;
+  /**
+   * Optional: a storage-native, time-limited, read-only URL (Azure Blob SAS). When absent, callers fall
+   * back to the API's own HMAC-signed download link.
+   */
+  createReadUrl?(key: string, ttlSeconds: number, filename: string): Promise<ReadUrl>;
+}
+
+export interface ReadUrl {
+  url: string;
+  expiresAt: Date;
 }
 
 export const RESUME_STORAGE = Symbol('RESUME_STORAGE');

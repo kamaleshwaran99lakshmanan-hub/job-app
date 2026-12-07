@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { AuthModule } from '../auth/auth.module';
 import type { Env } from '../config/env';
 import { JobsModule } from '../jobs/jobs.module';
+import { AzureBlobResumeStorage } from './azure-blob-resume.storage';
 import { LocalDiskResumeStorage } from './local-disk-resume.storage';
 import { ProfileController } from './profile.controller';
 import { ProfileService } from './profile.service';
@@ -16,10 +17,17 @@ import { RESUME_STORAGE } from './resume-storage';
   controllers: [ProfileController, ResumeDownloadController],
   providers: [
     {
-      // Swap this factory for an Azure Blob Storage adapter later; nothing else changes.
+      // Azure Blob Storage when a connection string or account URL is configured; local disk otherwise.
       provide: RESUME_STORAGE,
       inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => new LocalDiskResumeStorage(path.resolve(process.cwd(), config.get('RESUME_STORAGE_DIR', { infer: true }))),
+      useFactory: (config: ConfigService<Env, true>) => {
+        const container = config.get('AZURE_STORAGE_CONTAINER', { infer: true });
+        const connectionString = config.get('AZURE_STORAGE_CONNECTION_STRING', { infer: true });
+        const accountUrl = config.get('AZURE_STORAGE_ACCOUNT_URL', { infer: true });
+        if (connectionString) return AzureBlobResumeStorage.fromConnectionString(connectionString, container);
+        if (accountUrl) return AzureBlobResumeStorage.fromAccountUrl(accountUrl, container);
+        return new LocalDiskResumeStorage(path.resolve(process.cwd(), config.get('RESUME_STORAGE_DIR', { infer: true })));
+      },
     },
     {
       provide: RESUME_URL_SETTINGS,

@@ -20,6 +20,11 @@ export const SIGNAL_WEIGHTS: Readonly<Record<string, number>> = {
   HEADER_AUTH_DISABLED: 0,
   /** Trust signal: negative points. Never lifts a fee demand out of HIGH (see RiskScoringService). */
   OFFICIAL_ATS_MATCH: -20,
+  /** Phase 5 external verifiers. */
+  MALICIOUS_LINK: 45,
+  COMPANY_REGISTRY_NOT_FOUND: 15,
+  /** Trust signal: the claimed company exists in an official registry. Gated like OFFICIAL_ATS_MATCH. */
+  COMPANY_REGISTRY_VERIFIED: -10,
 };
 
 /** Codes produced by header authentication; these carry no points in degraded paste mode. */

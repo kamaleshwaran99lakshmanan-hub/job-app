@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import {
   MAX_RESUME_BYTES,
   MAX_RESUME_VERSIONS,
+  SIGNED_URL_TTL_SECONDS,
   ResumeVersionSchema,
   SavedAnswersSchema,
   type ProfileResponse,
@@ -58,7 +59,13 @@ export class ProfileService {
   }
 
   /** A 60-second signed download link for one of the user's resumes. */
-  signResumeUrl(userId: string, versionId: string): { url: string; expiresAt: Date } {
+  async signResumeUrl(userId: string, versionId: string): Promise<{ url: string; expiresAt: Date }> {
+    if (this.storage.createReadUrl) {
+      const row = await this.prisma.profile.findUnique({ where: { userId }, select: { resumeVersions: true } });
+      const version = parseStored(row?.resumeVersions).find((v) => v.id === versionId);
+      // Native storage URL (Azure Blob SAS) when the storage supports it; otherwise the API's HMAC link.
+      if (version) return this.storage.createReadUrl(version.storageKey, SIGNED_URL_TTL_SECONDS, version.filename);
+    }
     return this.signer.create(versionId, userId);
   }
 
