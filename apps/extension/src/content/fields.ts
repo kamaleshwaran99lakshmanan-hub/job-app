@@ -44,7 +44,7 @@ export function classifyField(el: Element): FieldKey | null {
   return null;
 }
 
-const norm = (k: string): string => k.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const norm = (k: string): string => k.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 /** Values for each standard field, from the signed-in email and the user's saved answers. Missing = absent. */
 export function buildValues(profile: ExtensionPrefillResponse['profile']): Partial<Record<FieldKey, string>> {

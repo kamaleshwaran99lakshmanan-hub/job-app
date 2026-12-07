@@ -12,7 +12,7 @@ const ITEMS = [
 async function openInbox(handlers: Parameters<typeof route>[0] = {}, user = me()) {
   const fetchMock = route({ '/auth/me': () => jsonResponse(user), '/emails?': () => jsonResponse(list(ITEMS)), ...handlers });
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Inbox Dashboard' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Inbox' }));
   await screen.findByRole('region', { name: 'Inbox dashboard' });
   return fetchMock;
 }

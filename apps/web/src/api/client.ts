@@ -1,5 +1,29 @@
 import {
+  ApplicationItemSchema,
+  ApplicationListResponseSchema,
   AuthMeResponseSchema,
+  CompanyItemSchema,
+  CompanyListResponseSchema,
+  DeleteResumeResponseSchema,
+  ExtensionTokenResponseSchema,
+  JobListResponseSchema,
+  ProfileResponseSchema,
+  ResumeVersionSchema,
+  ScrapeTriggerResponseSchema,
+  UnlinkCompanyResponseSchema,
+  type AddCompanyRequest,
+  type ApplicationItem,
+  type ApplicationListResponse,
+  type CompanyItem,
+  type CompanyListResponse,
+  type ConfirmApplicationRequest,
+  type ExtensionTokenResponse,
+  type JobApplicationStatus,
+  type JobListResponse,
+  type ProfileResponse,
+  type ResumeVersion,
+  type ScrapeTriggerResponse,
+  type UpdateProfileRequest,
   DeleteEmailResponseSchema,
   EmailListResponseSchema,
   HealthResponseSchema,
@@ -31,7 +55,7 @@ export function baseUrl(): string {
 
 export type PasteInput = Omit<CheckPasteEmailRequest, 'source'> & { source?: 'PASTE' };
 
-async function toApiError(res: Response): Promise<ApiError> {
+async function toApiError(res: Response, path = ''): Promise<ApiError> {
   let detail = '';
   try {
     const body = (await res.json()) as { message?: unknown; issues?: Array<{ path?: string; message?: string }> };
@@ -55,7 +79,11 @@ async function toApiError(res: Response): Promise<ApiError> {
     case 400:
       return new ApiError('invalid_input', detail || 'The request was not valid.', 400);
     case 404:
-      return new ApiError('not_found', 'No report was found for that ID. It may have been deleted.', 404);
+      return new ApiError(
+        'not_found',
+        path.startsWith('/emails') ? 'No report was found for that ID. It may have been deleted.' : detail || 'That item no longer exists. Refresh and try again.',
+        404,
+      );
     default:
       return new ApiError('server', `The API returned an error (HTTP ${res.status}).${detail ? ` ${detail}` : ''}`, res.status);
   }
@@ -73,7 +101,7 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     );
   }
   if (!res.ok) {
-    const error = await toApiError(res);
+    const error = await toApiError(res, path);
     if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     throw error;
   }
@@ -192,4 +220,95 @@ export async function triggerSync(): Promise<TriggerSyncResponse> {
 
 export async function deleteEmail(emailId: string): Promise<void> {
   parseWith(DeleteEmailResponseSchema, await request(`/emails/${encodeURIComponent(emailId)}`, { method: 'DELETE' }), 'delete');
+}
+
+// ---------- companies ----------
+
+export async function listCompanies(): Promise<CompanyListResponse> {
+  return parseWith(CompanyListResponseSchema, await request('/companies'), 'companies');
+}
+
+export async function addCompany(input: AddCompanyRequest): Promise<CompanyItem> {
+  return parseWith(
+    CompanyItemSchema,
+    await request('/companies', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }),
+    'company',
+  );
+}
+
+export async function removeCompany(id: string): Promise<void> {
+  parseWith(UnlinkCompanyResponseSchema, await request(`/companies/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'company');
+}
+
+export async function scrapeCompany(id: string): Promise<ScrapeTriggerResponse> {
+  return parseWith(ScrapeTriggerResponseSchema, await request(`/companies/${encodeURIComponent(id)}/scrape`, { method: 'POST' }), 'scrape');
+}
+
+// ---------- profile ----------
+
+export { MAX_RESUME_BYTES } from '@job-assistant/shared';
+
+export async function getProfile(): Promise<ProfileResponse> {
+  return parseWith(ProfileResponseSchema, await request('/profile'), 'profile');
+}
+
+export async function updateProfile(input: UpdateProfileRequest): Promise<ProfileResponse> {
+  return parseWith(
+    ProfileResponseSchema,
+    await request('/profile', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }),
+    'profile',
+  );
+}
+
+export async function uploadResume(file: File, label?: string): Promise<ResumeVersion> {
+  const body = new FormData();
+  body.append('file', file, file.name);
+  if (label) body.append('label', label);
+  return parseWith(ResumeVersionSchema, await request('/profile/resumes', { method: 'POST', body }), 'resume');
+}
+
+export async function deleteResume(versionId: string): Promise<void> {
+  parseWith(DeleteResumeResponseSchema, await request(`/profile/resumes/${encodeURIComponent(versionId)}`, { method: 'DELETE' }), 'resume');
+}
+
+/** Mints a 7-day extension token. The token is shown once and is not stored by the web app. */
+export async function createExtensionToken(): Promise<ExtensionTokenResponse> {
+  return parseWith(ExtensionTokenResponseSchema, await request('/auth/extension-token', { method: 'POST' }), 'extension token');
+}
+
+// ---------- jobs & applications ----------
+
+export interface JobsQuery {
+  companyId?: string;
+  minFitScore?: number;
+  status?: JobApplicationStatus;
+  limit?: number;
+  offset?: number;
+}
+
+export async function listJobs(query: JobsQuery = {}): Promise<JobListResponse> {
+  const params = new URLSearchParams();
+  if (query.companyId) params.set('companyId', query.companyId);
+  if (query.minFitScore !== undefined) params.set('minFitScore', String(query.minFitScore));
+  if (query.status) params.set('status', query.status);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const qs = params.toString();
+  return parseWith(JobListResponseSchema, await request(`/jobs${qs ? `?${qs}` : ''}`), 'jobs');
+}
+
+export async function listApplications(query: { limit?: number; offset?: number } = {}): Promise<ApplicationListResponse> {
+  const params = new URLSearchParams();
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const qs = params.toString();
+  return parseWith(ApplicationListResponseSchema, await request(`/applications${qs ? `?${qs}` : ''}`), 'applications');
+}
+
+export async function confirmApplication(id: string, input: ConfirmApplicationRequest): Promise<ApplicationItem> {
+  return parseWith(
+    ApplicationItemSchema,
+    await request(`/applications/${encodeURIComponent(id)}/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }),
+    'application',
+  );
 }

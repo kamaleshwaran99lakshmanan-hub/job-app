@@ -1,13 +1,21 @@
 import { useState } from 'react';
 import { AuthGate } from './components/AuthGate';
 import { CheckerPage } from './pages/CheckerPage';
+import { ApplicationsPage } from './pages/ApplicationsPage';
+import { CompaniesPage } from './pages/CompaniesPage';
 import { InboxPage } from './pages/InboxPage';
+import { JobsPage } from './pages/JobsPage';
+import { ProfilePage } from './pages/ProfilePage';
 
-type Page = 'check' | 'inbox';
+type Page = 'check' | 'inbox' | 'jobs' | 'companies' | 'applications' | 'profile';
 
 const PAGES: Array<{ id: Page; label: string }> = [
   { id: 'check', label: 'Check Email' },
-  { id: 'inbox', label: 'Inbox Dashboard' },
+  { id: 'inbox', label: 'Inbox' },
+  { id: 'jobs', label: 'Jobs' },
+  { id: 'companies', label: 'Companies' },
+  { id: 'applications', label: 'Applications' },
+  { id: 'profile', label: 'Profile & Extension' },
 ];
 
 function Workspace() {
@@ -27,7 +35,12 @@ function Workspace() {
           </button>
         ))}
       </nav>
-      {page === 'check' ? <CheckerPage /> : <InboxPage />}
+      {page === 'check' && <CheckerPage />}
+      {page === 'inbox' && <InboxPage />}
+      {page === 'jobs' && <JobsPage />}
+      {page === 'companies' && <CompaniesPage />}
+      {page === 'applications' && <ApplicationsPage />}
+      {page === 'profile' && <ProfilePage />}
     </>
   );
 }

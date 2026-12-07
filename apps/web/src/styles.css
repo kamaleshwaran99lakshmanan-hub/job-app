@@ -138,8 +138,8 @@ main { display: grid; gap: 1rem; }
 .account-email { font-size: 0.8125rem; font-weight: 600; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill-ok { background: var(--green-bg); color: var(--green); }
 
-.main-nav { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-top: -0.25rem; }
-.nav-link { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.6rem 1rem; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
+.main-nav { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-top: -0.25rem; overflow-x: auto; scrollbar-width: thin; }
+.nav-link { white-space: nowrap; flex: none; background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.6rem 1rem; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
 .nav-link.active { color: var(--text); border-bottom-color: var(--accent); }
 .nav-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -187,4 +187,49 @@ main { display: grid; gap: 1rem; }
   .email-delete { padding: 0 0.75rem 0.7rem; justify-content: flex-start; }
   .email-open { grid-template-columns: auto 1fr; }
   .email-side { grid-column: 1 / -1; justify-items: start; grid-auto-flow: column; justify-content: start; gap: 0.5rem; }
+}
+
+/* ---- Sprint 4: jobs, companies, profile, applications ---- */
+.page { display: grid; gap: 0.8rem; margin-top: 1rem; min-width: 0; }
+.stack { display: grid; gap: 0.6rem; }
+.stack:empty { display: none; }
+.item-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.item-card { display: grid; gap: 0.4rem; min-width: 0; }
+.item-card p { margin: 0; }
+.item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; }
+.item-head h3 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; min-width: 0; }
+.item-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+a.btn { text-decoration: none; }
+.form-card h3 { margin: 0 0 0.25rem; }
+.field select { font: inherit; padding: 0.5rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; width: 100%; background: #fff; color: inherit; }
+.filters select { font: inherit; padding: 0.25rem 0.5rem; border: 1px solid var(--border); border-radius: 8px; max-width: 100%; }
+.badge-trust { background: var(--green-bg); color: var(--green); text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.score-pill { flex: none; min-width: 2.6rem; text-align: center; border-radius: 999px; padding: 0.2rem 0.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tone-high { background: var(--green-bg); color: var(--green); }
+.tone-mid { background: var(--amber-bg); color: var(--amber); }
+.tone-low { background: var(--red-bg); color: var(--red); }
+.tone-none { background: #eef0f4; color: var(--muted); }
+.reason { color: #344054; font-size: 0.9rem; overflow-wrap: anywhere; }
+.status-unapplied { background: #eef0f4; color: #475467; }
+.status-opened { background: #eef2ff; color: #233a9a; }
+.status-prefilled { background: var(--amber-bg); color: var(--amber); }
+.status-submitted { background: var(--green-bg); color: var(--green); }
+.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.tags:empty { display: none; }
+.tag { display: inline-flex; align-items: center; gap: 0.3rem; background: #eef2ff; color: #233a9a; border-radius: 999px; padding: 0.15rem 0.3rem 0.15rem 0.7rem; font-size: 0.8125rem; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
+.tag button { border: 0; background: none; cursor: pointer; font-size: 1rem; line-height: 1; color: inherit; padding: 0 0.3rem; }
+.qa-row { display: grid; grid-template-columns: 1fr 2fr auto; gap: 0.5rem; align-items: start; }
+.qa-row input, .qa-row textarea { font: inherit; padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; width: 100%; min-width: 0; }
+.resume-row { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.7rem; }
+.resume-name { min-width: 0; overflow-wrap: anywhere; }
+.steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; }
+.token-box { display: grid; gap: 0.5rem; border: 1px dashed var(--border); border-radius: 8px; padding: 0.7rem; }
+.token-value { font-family: var(--mono); font-size: 0.8125rem; overflow-wrap: anywhere; word-break: break-all; background: #f2f4f7; border-radius: 6px; padding: 0.4rem 0.5rem; }
+.confirm-panel { border-top: 1px solid var(--border); padding-top: 0.6rem; display: grid; gap: 0.4rem; }
+.answers { margin: 0; display: grid; gap: 0.4rem; }
+.answers dt { font-weight: 600; font-size: 0.8125rem; color: var(--muted); }
+.answers dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 600px) {
+  .grid-2, .qa-row { grid-template-columns: 1fr; }
+  .nav-link { padding: 0.6rem 0.75rem; }
 }
