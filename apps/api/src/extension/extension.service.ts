@@ -68,7 +68,7 @@ export class ExtensionService {
       this.profiles.primaryResume(user.id),
     ]);
     const answers = SavedAnswersSchema.safeParse(profile?.savedAnswers);
-    const signed = primary ? this.profiles.signResumeUrl(user.id, primary.version.id) : null;
+    const signed = primary ? await this.profiles.signResumeUrl(user.id, primary.version.id) : null;
     return {
       job: job ? toExtensionJob(job) : null,
       profile: {

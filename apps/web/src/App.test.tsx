@@ -100,7 +100,7 @@ describe('App: session gate', () => {
   it('falls back to the login screen when a later call returns 401 (expired session)', async () => {
     route({ '/auth/me': () => jsonResponse(me()), '/emails?': () => jsonResponse({ message: 'Unauthorized' }, 401) });
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Inbox Dashboard' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Inbox' }));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 });
@@ -156,12 +156,12 @@ describe('App: consent', () => {
 });
 
 describe('App: navigation', () => {
-  it('has Check Email and Inbox Dashboard tabs, starting on the checker', async () => {
+  it('has Check Email and Inbox tabs, starting on the checker', async () => {
     route({ '/auth/me': () => jsonResponse(me()), '/emails?': () => jsonResponse(list([])) });
     render(<App />);
     const nav = await screen.findByRole('navigation', { name: 'Main' });
     const check = within(nav).getByRole('button', { name: 'Check Email' });
-    const inbox = within(nav).getByRole('button', { name: 'Inbox Dashboard' });
+    const inbox = within(nav).getByRole('button', { name: 'Inbox' });
     expect(check).toHaveAttribute('aria-current', 'page');
     expect(inbox).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('tab', { name: /Paste text/ })).toBeInTheDocument();

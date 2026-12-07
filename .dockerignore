@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.data
+.git
+.github
+.env
+.env.*
+!.env.example
+apps/api/src/generated
+apps/web/*
+!apps/web/package.json
+apps/extension/*
+!apps/extension/package.json
+docs

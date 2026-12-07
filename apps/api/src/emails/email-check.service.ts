@@ -9,12 +9,14 @@ import type {
   RiskReportResponse,
 } from '@job-assistant/shared';
 import { AtsCrossCheckService } from '../jobs/ats-cross-check.service';
+import { CompanyRegistryService } from './company-registry.service';
 import { DomainService } from './domain.service';
 import type { ParsedEmail } from './email.types';
 import { EmailExtractorService } from './email-extractor.service';
 import { EmailParserService } from './email-parser.service';
 import { EmailReportRepository } from './email-report.repository';
 import { HeaderAuthService } from './header-auth.service';
+import { LinkReputationService } from './link-reputation.service';
 import { RdapService } from './rdap.service';
 import { RiskScoringService } from './risk-scoring.service';
 import { RiskSummaryService } from './risk-summary.service';
@@ -46,6 +48,8 @@ export class EmailCheckService {
     private readonly summary: RiskSummaryService,
     private readonly reports: EmailReportRepository,
     private readonly atsCrossCheck: AtsCrossCheckService,
+    private readonly linkReputation: LinkReputationService,
+    private readonly companyRegistry: CompanyRegistryService,
   ) {}
 
   async checkEml(userId: string, buffer: Buffer, options: CheckOptions): Promise<CheckOutcome> {
@@ -136,6 +140,9 @@ export class EmailCheckService {
     // Started first so the ATS cross-check can use the extracted role title if it arrives in time.
     const extractionRun = this.extractor.extract(email);
     const roleTitle = extractionRun.then((e) => e.roleTitle).catch(() => null);
+    // The registry needs a company name: prefer the parsed claim, else wait (briefly) for the LLM extraction.
+    const parsedCompany = this.parser.toParsedFields(email).claimedCompany;
+    const companyName = parsedCompany ? Promise.resolve(parsedCompany) : extractionRun.then((e) => e.companyName).catch(() => null);
     const checkers: Array<[string, () => DeterministicSignal[] | Promise<DeterministicSignal[]>]> = [
       ['header-auth', () => this.headerAuth.evaluate(email)],
       ['domain', () => this.domain.evaluate(email)],
@@ -143,6 +150,9 @@ export class EmailCheckService {
       ['scam-rules', () => this.rules.evaluate(email)],
       // Own 3-second budget; never rejects.
       ['ats-cross-check', () => this.atsCrossCheck.evaluate(userId, email, roleTitle)],
+      // Phase 5 verifiers: feature-flagged by API keys, 3-second hard budget each, disabled = no-op.
+      ['link-reputation', () => this.linkReputation.evaluate(email)],
+      ['company-registry', async () => (this.companyRegistry.enabled ? this.companyRegistry.evaluate(email, await companyName) : [])],
     ];
     const [deterministic, extraction] = await Promise.all([
       Promise.allSettled(checkers.map(async ([, fn]) => fn())),

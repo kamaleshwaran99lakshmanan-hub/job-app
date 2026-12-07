@@ -99,3 +99,28 @@ export function listItem(overrides: Partial<EmailListItem> = {}): EmailListItem 
 export function list(items: EmailListItem[], extra: Partial<EmailListResponse> = {}): EmailListResponse {
   return { items, total: items.length, limit: 20, offset: 0, ...extra };
 }
+
+// ---------- Module B ----------
+import type { ApplicationItem, CompanyItem, JobItem, ProfileResponse } from '@job-assistant/shared';
+
+export const company = (o: Partial<CompanyItem> = {}): CompanyItem => ({
+  id: 'c1', name: 'Acme', officialDomain: 'acme.com', atsType: 'GREENHOUSE', atsBoardSlug: 'acme', careersUrl: null,
+  activeJobCount: 3, lastScrapedAt: null, ...o,
+} as CompanyItem);
+
+export const job = (o: Partial<JobItem> = {}): JobItem => ({
+  id: 'j1', companyId: 'c1', companyName: 'Acme', title: 'Backend Engineer', location: 'Remote', url: 'https://boards.greenhouse.io/acme/jobs/1',
+  isActive: true, firstSeenAt: '2026-12-01T00:00:00.000Z', lastSeenAt: '2026-12-06T00:00:00.000Z', fitScore: 82,
+  matchReason: 'Strong TypeScript and Node match.', resumeVersionId: null, applicationStatus: 'UNAPPLIED', ...o,
+});
+
+export const profile = (o: Partial<ProfileResponse> = {}): ProfileResponse => ({
+  resumeVersions: [], savedAnswers: {}, targetRoles: [], locations: [], ...o,
+});
+
+export const application = (o: Partial<ApplicationItem> = {}): ApplicationItem => ({
+  id: 'a1', status: 'PREFILLED', resumeVersion: 'rv1', answers: { full_name: 'Asha K' }, submittedAt: null,
+  createdAt: '2026-12-05T10:00:00.000Z', updatedAt: '2026-12-06T10:00:00.000Z',
+  job: { id: 'j1', title: 'Backend Engineer', location: 'Remote', url: 'https://boards.greenhouse.io/acme/jobs/1', isActive: true },
+  company: { id: 'c1', name: 'Acme' }, ...o,
+});

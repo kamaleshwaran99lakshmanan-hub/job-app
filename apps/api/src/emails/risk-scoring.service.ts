@@ -21,7 +21,10 @@ export interface ScoringResult {
 export const HIGH_BAND_FLOOR = 60;
 
 /** Evidence that the sender may not be who the domain says; a trust signal is meaningless then. */
-const SENDER_DOUBT_CODES = ['AUTH_FAIL', 'FORGED_AUTH_HEADER', 'AUTH_UNVERIFIED', 'ALIGNMENT_MISMATCH', 'LOOKALIKE_DOMAIN'];
+const SENDER_DOUBT_CODES = ['AUTH_FAIL', 'FORGED_AUTH_HEADER', 'AUTH_UNVERIFIED', 'ALIGNMENT_MISMATCH', 'LOOKALIKE_DOMAIN', 'MALICIOUS_LINK'];
+
+/** Trust signals (negative points). Each is dropped when the sender or a link is in doubt. */
+const TRUST_CODES: ReadonlySet<string> = new Set([OFFICIAL_ATS_MATCH, 'COMPANY_REGISTRY_VERIFIED']);
 
 export function bandFor(score: number): RiskBand {
   if (score >= 60) return 'HIGH';
@@ -48,11 +51,11 @@ export class RiskScoringService {
     // Safety invariant: no trust signal can pull a fee/deposit demand out of HIGH.
     if (gated.some((s) => s.code === 'FEE_DEMAND' && s.triggered) && score < HIGH_BAND_FLOOR) {
       score = HIGH_BAND_FLOOR;
-      const idx = gated.findIndex((s) => s.code === OFFICIAL_ATS_MATCH && s.triggered);
-      if (idx !== -1) {
-        const s = gated[idx] as DeterministicSignal;
-        gated[idx] = { ...s, evidence: `${s.evidence ?? ''} Not enough to lower the score: a fee or deposit demand keeps this email in the HIGH band.`.trim() };
-      }
+      gated.forEach((s, idx) => {
+        if (TRUST_CODES.has(s.code) && s.triggered) {
+          gated[idx] = { ...s, evidence: `${s.evidence ?? ''} Not enough to lower the score: a fee or deposit demand keeps this email in the HIGH band.`.trim() };
+        }
+      });
     }
     const signalsOut = gated;
     const band = bandFor(score);
@@ -67,7 +70,7 @@ export class RiskScoringService {
     const doubt = signals.filter((s) => s.triggered && SENDER_DOUBT_CODES.includes(s.code)).map((s) => s.code);
     if (doubt.length === 0) return signals;
     return signals.map((s) =>
-      s.code === OFFICIAL_ATS_MATCH && s.triggered
+      TRUST_CODES.has(s.code) && s.triggered
         ? { ...s, triggered: false, points: 0, evidence: `Ignored: the sender is not fully verified (${[...new Set(doubt)].join(', ')}). ${s.evidence ?? ''}`.trim() }
         : s,
     );

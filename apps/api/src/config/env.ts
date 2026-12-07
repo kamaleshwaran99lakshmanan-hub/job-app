@@ -47,6 +47,21 @@ export const EnvSchema = z
   API_PUBLIC_URL: blankToUndefined(z.string().url().optional()),
   // Where uploaded resume PDFs are kept (local disk; relative paths resolve from the API's working directory).
   RESUME_STORAGE_DIR: blankToUndefined(z.string().default('.data/resumes')),
+  // ---- Phase 5 external verifiers (all optional; unset = that checker is disabled) ----
+  SAFE_BROWSING_API_KEY: blankToUndefined(z.string().optional()),
+  VIRUSTOTAL_API_KEY: blankToUndefined(z.string().optional()),
+  REGISTRY_API_URL: blankToUndefined(z.string().url().optional()),
+  REGISTRY_API_KEY: blankToUndefined(z.string().optional()),
+  REGISTRY_PROVIDER: blankToUndefined(z.enum(['surepass', 'signzy', 'generic']).default('generic')),
+  // ---- Azure adapters (all optional; unset = local env keys / local disk) ----
+  KEY_VAULT_URI: blankToUndefined(z.string().url().optional()),
+  /** Key Vault secrets are named `<prefix>-v<N>` and hold a base64 32-byte key. */
+  KEY_VAULT_KEY_PREFIX: blankToUndefined(z.string().regex(/^[A-Za-z0-9-]{1,100}$/).default('token-encryption-key')),
+  AZURE_STORAGE_CONNECTION_STRING: blankToUndefined(z.string().optional()),
+  AZURE_STORAGE_ACCOUNT_URL: blankToUndefined(z.string().url().optional()),
+  AZURE_STORAGE_CONTAINER: blankToUndefined(z.string().regex(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/, 'Invalid blob container name').default('resumes')),
+  APPLICATIONINSIGHTS_CONNECTION_STRING: blankToUndefined(z.string().optional()),
+  LOG_FORMAT: blankToUndefined(z.enum(['json', 'text']).optional()),
   ALLOW_DEV_LOGIN: blankToUndefined(
     z
       .enum(['true', 'false', '1', '0'])
@@ -61,8 +76,11 @@ export const EnvSchema = z
     if ((env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET) && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)) {
       ctx.addIssue({ code: 'custom', path: ['GOOGLE_CLIENT_SECRET'], message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together' });
     }
-    if (env.GOOGLE_CLIENT_ID && !env.TOKEN_ENCRYPTION_KEY) {
-      ctx.addIssue({ code: 'custom', path: ['TOKEN_ENCRYPTION_KEY'], message: 'TOKEN_ENCRYPTION_KEY is required when Google OAuth is configured' });
+    if (Boolean(env.REGISTRY_API_URL) !== Boolean(env.REGISTRY_API_KEY)) {
+      ctx.addIssue({ code: 'custom', path: ['REGISTRY_API_KEY'], message: 'REGISTRY_API_URL and REGISTRY_API_KEY must be set together' });
+    }
+    if (env.GOOGLE_CLIENT_ID && !env.TOKEN_ENCRYPTION_KEY && !env.KEY_VAULT_URI) {
+      ctx.addIssue({ code: 'custom', path: ['TOKEN_ENCRYPTION_KEY'], message: 'TOKEN_ENCRYPTION_KEY (or KEY_VAULT_URI) is required when Google OAuth is configured' });
     }
   });
 
