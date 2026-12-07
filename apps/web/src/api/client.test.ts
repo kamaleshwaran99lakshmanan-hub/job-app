@@ -1,6 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, checkEmlFile, checkPastedEmail, getHealth, getReport } from './client';
-import { highReport, jsonResponse, HEALTH } from '../test/fixtures';
+import {
+  ApiError,
+  UNAUTHORIZED_EVENT,
+  acceptConsent,
+  checkEmlFile,
+  checkPastedEmail,
+  deleteEmail,
+  devLogin,
+  getHealth,
+  getMe,
+  getReport,
+  googleLoginUrl,
+  listEmails,
+  logout,
+  triggerSync,
+} from './client';
+import { highReport, jsonResponse, HEALTH, list, listItem, me } from '../test/fixtures';
 
 function stubFetch(impl: (url: string, init?: RequestInit) => Response | Promise<Response>) {
   const fn = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => impl(String(url), init));
@@ -75,5 +90,89 @@ describe('api client', () => {
     await expect(getHealth()).resolves.toMatchObject({ status: 'ok' });
     stubFetch(() => jsonResponse({ status: 'nope' }));
     await expect(getHealth()).rejects.toMatchObject({ kind: 'invalid_response' });
+  });
+
+  it('sends credentials: "include" on every call so the session cookie travels', async () => {
+    const fetchMock = stubFetch(() => jsonResponse(highReport()));
+    await getReport('x');
+    await checkPastedEmail({ content: 'hi' });
+    await checkEmlFile(new File(['x'], 'a.eml'));
+    for (const [, init] of fetchMock.mock.calls) expect(init).toMatchObject({ credentials: 'include' });
+  });
+});
+
+describe('api client: session', () => {
+  it('getMe validates AuthMeResponse', async () => {
+    stubFetch(() => jsonResponse(me()));
+    await expect(getMe()).resolves.toMatchObject({ email: 'asha@example.com', gmailConnected: true });
+    stubFetch(() => jsonResponse({ id: 1 }));
+    await expect(getMe()).rejects.toMatchObject({ kind: 'invalid_response' });
+  });
+
+  it('maps 401 to unauthorized; only non-auth endpoints broadcast the expired-session event', async () => {
+    const heard = vi.fn();
+    window.addEventListener(UNAUTHORIZED_EVENT, heard);
+    stubFetch(() => jsonResponse({ message: 'Unauthorized' }, 401));
+    await expect(getMe()).rejects.toMatchObject({ kind: 'unauthorized', status: 401 });
+    expect(heard).not.toHaveBeenCalled();
+    await expect(listEmails()).rejects.toMatchObject({ kind: 'unauthorized' });
+    expect(heard).toHaveBeenCalledTimes(1);
+    window.removeEventListener(UNAUTHORIZED_EVENT, heard);
+  });
+
+  it('maps 403 and 503', async () => {
+    stubFetch(() => jsonResponse({ message: 'Consent is required' }, 403));
+    await expect(triggerSync()).rejects.toMatchObject({ kind: 'forbidden', status: 403, message: 'Consent is required' });
+    stubFetch(() => jsonResponse({ message: 'Google OAuth is not configured' }, 503));
+    await expect(devLogin()).rejects.toMatchObject({ kind: 'unavailable', status: 503 });
+  });
+
+  it('devLogin POSTs and reports a disabled server as not_found', async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ token: 't' }));
+    await devLogin();
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/auth\/dev-login$/);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'POST' });
+    stubFetch(() => jsonResponse({ message: 'Not Found' }, 404));
+    await expect(devLogin()).rejects.toMatchObject({ kind: 'not_found' });
+  });
+
+  it('logout and acceptConsent hit the right endpoints', async () => {
+    const fetchMock = stubFetch((url) => (url.endsWith('/auth/logout') ? jsonResponse({ loggedOut: true }) : jsonResponse(me())));
+    await logout();
+    await expect(acceptConsent()).resolves.toMatchObject({ email: 'asha@example.com' });
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(url).toMatch(/\/auth\/consent$/);
+    expect(JSON.parse(init.body as string)).toEqual({ consentVersion: 'v1.0' });
+  });
+
+  it('googleLoginUrl points at the API', () => {
+    expect(googleLoginUrl()).toMatch(/^https?:\/\/[^/]+\/auth\/google$/);
+  });
+});
+
+describe('api client: inbox', () => {
+  it('listEmails builds the query string and validates the response', async () => {
+    const fetchMock = stubFetch(() => jsonResponse(list([listItem()])));
+    await expect(listEmails({ band: 'HIGH', source: 'GMAIL', limit: 20, offset: 40 })).resolves.toMatchObject({ total: 1 });
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/emails\?band=HIGH&source=GMAIL&limit=20&offset=40$/);
+    await listEmails();
+    expect(fetchMock.mock.calls[1]?.[0]).toMatch(/\/emails$/);
+    stubFetch(() => jsonResponse({ items: [{}], total: 1, limit: 20, offset: 0 }));
+    await expect(listEmails()).rejects.toMatchObject({ kind: 'invalid_response' });
+  });
+
+  it('triggerSync validates the 202 body', async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ status: 'queued', jobId: 'j' }, 202));
+    await expect(triggerSync()).resolves.toEqual({ status: 'queued', jobId: 'j' });
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'POST' });
+  });
+
+  it('deleteEmail sends DELETE and maps 404 to not_found', async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ deleted: true, emailId: 'e 1' }));
+    await deleteEmail('e 1');
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/emails\/e%201$/);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'DELETE' });
+    stubFetch(() => jsonResponse({ message: 'x' }, 404));
+    await expect(deleteEmail('e1')).rejects.toMatchObject({ kind: 'not_found' });
   });
 });

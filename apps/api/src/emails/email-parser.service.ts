@@ -8,6 +8,11 @@ import { domainOfAddress, registrableDomain } from './domain.util';
 
 export const MAX_EML_BYTES = 5 * 1024 * 1024;
 
+export interface ParseEmlOptions {
+  source?: 'EML' | 'GMAIL';
+  gmailMessageId?: string;
+}
+
 const HIDDEN_STYLE =
   /(display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d])|font-size\s*:\s*0(?:px|pt|em|rem|%)?\s*(?:;|"|'|$)|max-height\s*:\s*0|height\s*:\s*0(?:px)?\s*;[^"']*overflow\s*:\s*hidden|color\s*:\s*(?:#fff(?:fff)?|white)\b[^"']*font-size\s*:\s*[01]px)/i;
 
@@ -17,7 +22,11 @@ const HR_SUFFIX =
 
 @Injectable()
 export class EmailParserService {
-  async parseEml(buffer: Buffer): Promise<ParsedEmail> {
+  /**
+   * Parses raw RFC 2822 bytes. `source: 'GMAIL'` marks bytes fetched from the Gmail API, which makes
+   * header authentication trust only a topmost `mx.google.com` Authentication-Results header.
+   */
+  async parseEml(buffer: Buffer, options: ParseEmlOptions = {}): Promise<ParsedEmail> {
     if (buffer.length > MAX_EML_BYTES) {
       throw new PayloadTooLargeException('EML exceeds the 5 MB limit');
     }
@@ -38,8 +47,10 @@ export class EmailParserService {
 
     const urls = extractUrls(`${plain}\n${htmlText}`, html);
 
+    const gmailMessageId = options.source === 'GMAIL' ? options.gmailMessageId : undefined;
     return {
-      source: 'EML',
+      source: options.source ?? 'EML',
+      ...(gmailMessageId ? { gmailMessageId } : {}),
       degradedMode: false,
       contentHash: sha256(buffer),
       headers,

@@ -17,13 +17,14 @@ export class SessionService {
     this.key = new TextEncoder().encode(settings.jwtSecret);
   }
 
-  async issue(user: { id: string; email: string }): Promise<IssuedSession> {
-    const jwt = new SignJWT({ email: user.email })
+  /** `scope` narrows what the token may be used for (see ExtensionAccessible); omitted = a full web session. */
+  async issue(user: { id: string; email: string }, options: { scope?: string; expiresIn?: string } = {}): Promise<IssuedSession> {
+    const jwt = new SignJWT({ email: user.email, ...(options.scope ? { scope: options.scope } : {}) })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(user.id)
       .setIssuer(ISSUER)
       .setIssuedAt()
-      .setExpirationTime(this.settings.jwtExpiresIn);
+      .setExpirationTime(options.expiresIn ?? this.settings.jwtExpiresIn);
     const token = await jwt.sign(this.key);
     const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'], issuer: ISSUER });
     return { token, expiresAt: new Date((payload.exp ?? 0) * 1000) };
@@ -31,10 +32,15 @@ export class SessionService {
 
   /** Returns the user id (JWT subject); throws 401 for anything invalid, expired or forged. */
   async verify(token: string): Promise<string> {
+    return (await this.verifyClaims(token)).userId;
+  }
+
+  /** Like verify, plus the token's scope (undefined for a normal web session). */
+  async verifyClaims(token: string): Promise<{ userId: string; scope: string | undefined }> {
     try {
       const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'], issuer: ISSUER });
       if (!payload.sub) throw new Error('missing subject');
-      return payload.sub;
+      return { userId: payload.sub, scope: typeof payload.scope === 'string' ? payload.scope : undefined };
     } catch {
       throw new UnauthorizedException('Invalid or expired session');
     }

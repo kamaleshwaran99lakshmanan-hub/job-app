@@ -80,3 +80,30 @@ describe('ReportView: PASTE degraded report', () => {
     expect(screen.queryByTestId('checker-warnings')).not.toBeInTheDocument();
   });
 });
+
+describe('ReportView: extracted role and compensation', () => {
+  it('shows the LLM-extracted role title and compensation in the metadata card', () => {
+    const base = highReport();
+    render(<ReportView report={highReport({ parsedFields: { ...base.parsedFields, roleTitle: 'Backend Engineer', compensation: 'Rs 20 LPA' } })} />);
+    const meta = screen.getByLabelText('Parsed metadata');
+    expect(within(meta).getByText('Role')).toBeInTheDocument();
+    expect(within(meta).getByText('Backend Engineer')).toBeInTheDocument();
+    expect(within(meta).getByText('Compensation')).toBeInTheDocument();
+    expect(within(meta).getByText('Rs 20 LPA')).toBeInTheDocument();
+  });
+
+  it('says "not detected" when extraction ran but found nothing', () => {
+    const base = highReport();
+    render(<ReportView report={highReport({ parsedFields: { ...base.parsedFields, roleTitle: null, compensation: null } })} />);
+    const meta = screen.getByLabelText('Parsed metadata');
+    expect(within(meta).getByText('Role').nextElementSibling).toHaveTextContent('not detected');
+    expect(within(meta).getByText('Compensation').nextElementSibling).toHaveTextContent('not detected');
+  });
+
+  it('omits the rows for reports saved before these fields existed', () => {
+    render(<ReportView report={highReport()} />);
+    const meta = screen.getByLabelText('Parsed metadata');
+    expect(within(meta).queryByText('Role')).not.toBeInTheDocument();
+    expect(within(meta).queryByText('Compensation')).not.toBeInTheDocument();
+  });
+});

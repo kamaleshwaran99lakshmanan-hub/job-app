@@ -30,4 +30,6 @@ export interface ParsedEmail {
   bodyText: string;
   urls: string[];
   attachmentsStripped: number;
+  /** Set only for source GMAIL: the Gmail message id used for dedupe. */
+  gmailMessageId?: string;
 }

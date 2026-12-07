@@ -24,6 +24,11 @@ describe('validateEnv', () => {
   it('accepts Groq-style hosted settings', () => {
     expect(validateEnv({ ...base, LLM_BASE_URL: 'https://api.groq.com/openai/v1', LLM_API_KEY: 'gsk_x', LLM_MODEL: 'llama-3.3-70b-versatile' })).toMatchObject({ LLM_API_KEY: 'gsk_x' });
   });
+  it('defaults RESUME_STORAGE_DIR to .data/resumes and accepts an override', () => {
+    expect(validateEnv(base).RESUME_STORAGE_DIR).toBe('.data/resumes');
+    expect(validateEnv({ ...base, RESUME_STORAGE_DIR: '' }).RESUME_STORAGE_DIR).toBe('.data/resumes');
+    expect(validateEnv({ ...base, RESUME_STORAGE_DIR: '/var/resumes' }).RESUME_STORAGE_DIR).toBe('/var/resumes');
+  });
   it('still fails fast without DATABASE_URL or API_PORT', () => {
     expect(() => validateEnv({})).toThrow(/DATABASE_URL/);
   });
@@ -53,5 +58,11 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/set together/);
     expect(() => validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's' })).toThrow(/TOKEN_ENCRYPTION_KEY/);
     expect(validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's', TOKEN_ENCRYPTION_KEY: 'k' }).GOOGLE_CLIENT_ID).toBe('id');
+  });
+
+  it('defaults the queue to enabled workers in the pgboss schema and validates the schema name', () => {
+    expect(validateEnv(base)).toMatchObject({ QUEUE_WORKERS_ENABLED: true, QUEUE_SCHEMA: 'pgboss' });
+    expect(validateEnv({ ...base, QUEUE_WORKERS_ENABLED: 'false', QUEUE_SCHEMA: '' })).toMatchObject({ QUEUE_WORKERS_ENABLED: false, QUEUE_SCHEMA: 'pgboss' });
+    expect(() => validateEnv({ ...base, QUEUE_SCHEMA: 'x; drop schema public' })).toThrow(/QUEUE_SCHEMA/);
   });
 });

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthMeResponse } from '@job-assistant/shared';
+import { EXTENSION_TOKEN_SCOPE, EXTENSION_TOKEN_TTL, type AuthMeResponse, type ExtensionTokenResponse } from '@job-assistant/shared';
 import { TokenCryptoService } from '../crypto/token-crypto.service';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -22,6 +22,15 @@ export class AuthService {
     private readonly crypto: TokenCryptoService,
     private readonly sessions: SessionService,
   ) {}
+
+  /** A 7-day token limited to the extension's endpoints. The token itself is never logged. */
+  async issueExtensionToken(user: { id: string; email: string }): Promise<ExtensionTokenResponse> {
+    const { token, expiresAt } = await this.sessions.issue(user, { scope: EXTENSION_TOKEN_SCOPE, expiresIn: EXTENSION_TOKEN_TTL });
+    await this.prisma.auditLog.create({
+      data: { userId: user.id, action: 'EXTENSION_TOKEN_ISSUED', target: user.id, metadata: json({ scope: EXTENSION_TOKEN_SCOPE, expiresAt: expiresAt.toISOString() }) },
+    });
+    return { token, scope: EXTENSION_TOKEN_SCOPE, expiresAt: expiresAt.toISOString() };
+  }
 
   /** Upserts the user, stores only the encrypted refresh token and writes the audit trail. */
   async loginWithGoogle(identity: GoogleIdentity): Promise<LoginResult> {

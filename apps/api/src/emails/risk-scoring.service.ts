@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { DeterministicSignal, ExtractedEmailData, RiskBand } from '@job-assistant/shared';
+import { OFFICIAL_ATS_MATCH, type DeterministicSignal, type ExtractedEmailData, type RiskBand } from '@job-assistant/shared';
 import { HEADER_AUTH_CODES, SIGNAL_WEIGHTS } from './signal-weights';
 import { makeSignal } from './signal.util';
 
@@ -16,6 +16,12 @@ export interface ScoringResult {
   signals: DeterministicSignal[];
   recommendedAction: string;
 }
+
+/** The lowest score a message with a fee/deposit demand can have: the bottom of the HIGH band. */
+export const HIGH_BAND_FLOOR = 60;
+
+/** Evidence that the sender may not be who the domain says; a trust signal is meaningless then. */
+const SENDER_DOUBT_CODES = ['AUTH_FAIL', 'FORGED_AUTH_HEADER', 'AUTH_UNVERIFIED', 'ALIGNMENT_MISMATCH', 'LOOKALIKE_DOMAIN'];
 
 export function bandFor(score: number): RiskBand {
   if (score >= 60) return 'HIGH';
@@ -35,11 +41,36 @@ export class RiskScoringService {
   score(input: ScoringInput): ScoringResult {
     const signals: DeterministicSignal[] = input.signals.map((s) => this.applyTable(s, input.degradedMode));
     signals.push(...this.corroboration(input, signals));
+    const gated = this.gateTrustSignals(signals);
 
-    const total = signals.reduce((sum, s) => sum + s.points, 0);
-    const score = Math.max(0, Math.min(100, total));
+    const total = gated.reduce((sum, s) => sum + s.points, 0);
+    let score = Math.max(0, Math.min(100, total));
+    // Safety invariant: no trust signal can pull a fee/deposit demand out of HIGH.
+    if (gated.some((s) => s.code === 'FEE_DEMAND' && s.triggered) && score < HIGH_BAND_FLOOR) {
+      score = HIGH_BAND_FLOOR;
+      const idx = gated.findIndex((s) => s.code === OFFICIAL_ATS_MATCH && s.triggered);
+      if (idx !== -1) {
+        const s = gated[idx] as DeterministicSignal;
+        gated[idx] = { ...s, evidence: `${s.evidence ?? ''} Not enough to lower the score: a fee or deposit demand keeps this email in the HIGH band.`.trim() };
+      }
+    }
+    const signalsOut = gated;
     const band = bandFor(score);
-    return { score, band, signals, recommendedAction: this.recommend(band, signals) };
+    return { score, band, signals: signalsOut, recommendedAction: this.recommend(band, signalsOut) };
+  }
+
+  /**
+   * A positive trust signal only counts when nothing casts doubt on who sent the email.
+   * Otherwise its points are removed and the reason is recorded.
+   */
+  private gateTrustSignals(signals: DeterministicSignal[]): DeterministicSignal[] {
+    const doubt = signals.filter((s) => s.triggered && SENDER_DOUBT_CODES.includes(s.code)).map((s) => s.code);
+    if (doubt.length === 0) return signals;
+    return signals.map((s) =>
+      s.code === OFFICIAL_ATS_MATCH && s.triggered
+        ? { ...s, triggered: false, points: 0, evidence: `Ignored: the sender is not fully verified (${[...new Set(doubt)].join(', ')}). ${s.evidence ?? ''}`.trim() }
+        : s,
+    );
   }
 
   private applyTable(signal: DeterministicSignal, degraded: boolean): DeterministicSignal {

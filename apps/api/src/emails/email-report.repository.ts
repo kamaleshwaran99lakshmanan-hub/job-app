@@ -5,6 +5,8 @@ import {
   ParsedEmailFieldsSchema,
   RiskReportResponseSchema,
   type CheckerError,
+  type EmailListQuery,
+  type EmailListResponse,
   type DeterministicSignal,
   type ParsedEmailFields,
   type RiskBand,
@@ -44,6 +46,56 @@ export class EmailReportRepository {
     return row ? this.toResponse(row, true) : null;
   }
 
+  /** Newest first by receivedAt. Only emails that have a report are listed (all persisted checks do). */
+  async list(userId: string, query: EmailListQuery): Promise<EmailListResponse> {
+    const where: Prisma.EmailWhereInput = {
+      userId,
+      riskReport: query.band ? { is: { band: query.band } } : { isNot: null },
+      ...(query.source ? { source: query.source } : {}),
+    };
+    const [total, rows] = await Promise.all([
+      this.prisma.email.count({ where }),
+      this.prisma.email.findMany({
+        where,
+        orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+        take: query.limit,
+        skip: query.offset,
+        include: { riskReport: true },
+      }),
+    ]);
+    const items = rows.flatMap((row) => {
+      if (!row.riskReport) return [];
+      const fields = ParsedEmailFieldsSchema.safeParse(row.parsedFields);
+      const parsed = fields.success ? fields.data : null;
+      return [
+        {
+          emailId: row.id,
+          reportId: row.riskReport.id,
+          source: row.source,
+          sender: row.sender,
+          subject: row.subject,
+          receivedAt: row.receivedAt.toISOString(),
+          score: row.riskReport.score,
+          band: row.riskReport.band,
+          claimedCompany: parsed?.claimedCompany ?? null,
+          roleTitle: parsed?.roleTitle ?? null,
+          compensation: parsed?.compensation ?? null,
+        },
+      ];
+    });
+    return { items, total, limit: query.limit, offset: query.offset };
+  }
+
+  /** Which of these Gmail message ids are already stored for the user. */
+  async existingGmailIds(userId: string, messageIds: string[]): Promise<Set<string>> {
+    if (messageIds.length === 0) return new Set();
+    const rows = await this.prisma.email.findMany({
+      where: { userId, gmailMessageId: { in: messageIds } },
+      select: { gmailMessageId: true },
+    });
+    return new Set(rows.flatMap((r) => (r.gmailMessageId ? [r.gmailMessageId] : [])));
+  }
+
   async findByEmailId(userId: string, emailId: string): Promise<RiskReportResponse | null> {
     const row = await this.prisma.email.findFirst({
       where: { id: emailId, userId },
@@ -59,6 +111,7 @@ export class EmailReportRepository {
         data: {
           userId: input.userId,
           source: input.email.source,
+          gmailMessageId: input.email.gmailMessageId ?? null,
           contentHash: input.email.contentHash,
           sender: input.email.from.address ?? input.email.from.name ?? '',
           subject: input.email.subject,

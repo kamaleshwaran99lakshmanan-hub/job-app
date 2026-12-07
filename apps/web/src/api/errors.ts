@@ -2,6 +2,9 @@ export type ApiErrorKind =
   | 'too_large'
   | 'invalid_input'
   | 'not_found'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'unavailable'
   | 'network'
   | 'server'
   | 'invalid_response';

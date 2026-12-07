@@ -1,109 +1,177 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import { HEALTH, highReport, jsonResponse, pasteReport } from './test/fixtures';
+import { jsonResponse, list, me } from './test/fixtures';
+import { callsTo, route } from './test/route';
 
-type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
+const signedOut = () => jsonResponse({ message: 'Unauthorized' }, 401);
 
-function route(handlers: Record<string, Handler>) {
-  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    const path = url.replace(/^https?:\/\/[^/]+/, '');
-    if (path === '/health') return jsonResponse(HEALTH);
-    const key = Object.keys(handlers).find((k) => path.startsWith(k));
-    if (!key) throw new Error(`unrouted ${path}`);
-    return (handlers[key] as Handler)(path, init);
-  });
-  vi.stubGlobal('fetch', fn);
-  return fn;
-}
-
-describe('App', () => {
+describe('App: session gate', () => {
   it('shows the live API status badge', async () => {
-    route({});
+    route({ '/auth/me': signedOut });
     render(<App />);
     expect(screen.getByTestId('api-status')).toHaveTextContent('Checking');
     await waitFor(() => expect(screen.getByTestId('api-status')).toHaveTextContent('API online'));
   });
 
-  it('shows API offline when /health is unreachable', async () => {
+  it('shows API offline when the API is unreachable, with a retry for the session check', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
     render(<App />);
     await waitFor(() => expect(screen.getByTestId('api-status')).toHaveTextContent('API offline'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Cannot reach the API/);
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
-  it('submits pasted text, shows the Degraded Mode report and writes ?report=<id> to the URL', async () => {
-    const fetchMock = route({ '/emails/check': () => jsonResponse(pasteReport(), 201) });
+  it('boots with GET /auth/me and sends credentials on every request', async () => {
+    const fetchMock = route({ '/auth/me': () => jsonResponse(me()), '/emails/check': () => jsonResponse({}, 500) });
     render(<App />);
-    fireEvent.click(screen.getByRole('tab', { name: /Paste text/ }));
-    fireEvent.change(screen.getByLabelText(/Email text/), { target: { value: 'share your Aadhaar' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Check pasted email' }));
-
-    expect(await screen.findByTestId('degraded')).toHaveTextContent('Degraded Mode');
-    expect(window.location.search).toBe('?report=email_paste_1');
-    const post = fetchMock.mock.calls.find(([u]) => String(u).includes('/emails/check'));
-    expect(post?.[1]?.method).toBe('POST');
+    await screen.findByRole('navigation', { name: 'Main' });
+    const meCall = callsTo(fetchMock, 'GET', '/auth/me')[0];
+    expect(meCall?.[1]).toMatchObject({ credentials: 'include' });
+    for (const [url, init] of fetchMock.mock.calls) {
+      if (String(url).endsWith('/health')) continue;
+      expect(init).toMatchObject({ credentials: 'include' });
+    }
   });
 
-  it('prevents double submits while a check is in flight', async () => {
-    let release: (r: Response) => void = () => {};
-    const fetchMock = route({ '/emails/check': () => new Promise<Response>((r) => (release = r)) });
+  it('shows the login screen on 401 with both sign-in options and no app content', async () => {
+    route({ '/auth/me': signedOut });
     render(<App />);
-    fireEvent.click(screen.getByRole('tab', { name: /Paste text/ }));
-    fireEvent.change(screen.getByLabelText(/Email text/), { target: { value: 'hi' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Check pasted email' }));
-    expect(await screen.findByText('Running checks…', { selector: '[role="status"]' })).toBeInTheDocument();
-    const busyButton = screen.getByRole('button', { name: 'Checking…' });
-    expect(busyButton).toBeDisabled();
-    fireEvent.click(busyButton);
-    release(jsonResponse(highReport(), 201));
-    await screen.findByTestId('band');
-    expect(fetchMock.mock.calls.filter(([u]) => String(u).includes('/emails/check'))).toHaveLength(1);
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect Gmail (Read-Only)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Local Dev Login' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('account')).not.toBeInTheDocument();
   });
 
-  it('re-runs a deduplicated result with ?force=true', async () => {
-    const calls: string[] = [];
-    route({
-      '/emails/check': (path) => {
-        calls.push(path);
-        return path.includes('force=true') ? jsonResponse(highReport({ emailId: 'email_new' }), 201) : jsonResponse(highReport({ deduplicated: true }), 200);
+  it('local dev login signs in and then shows the account in the header', async () => {
+    let signedIn = false;
+    const fetchMock = route({
+      '/auth/me': () => (signedIn ? jsonResponse(me({ email: 'dev@local.test', gmailConnected: false })) : signedOut()),
+      'POST /auth/dev-login': () => {
+        signedIn = true;
+        return jsonResponse({ token: 't' });
       },
     });
     render(<App />);
-    fireEvent.click(screen.getByRole('tab', { name: /Paste text/ }));
-    fireEvent.change(screen.getByLabelText(/Email text/), { target: { value: 'hi' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Check pasted email' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Re-run fresh check' }));
-    await waitFor(() => expect(window.location.search).toBe('?report=email_new'));
-    expect(calls).toEqual(['/emails/check', '/emails/check?force=true']);
-    expect(screen.queryByText(/Loaded existing report/)).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Local Dev Login' }));
+    const account = await screen.findByTestId('account');
+    expect(account).toHaveTextContent('dev@local.test');
+    expect(screen.getByTestId('gmail-status')).toHaveTextContent('Gmail not connected');
+    expect(callsTo(fetchMock, 'POST', '/auth/dev-login')).toHaveLength(1);
   });
 
-  it('reloads the exact persisted report from ?report=<id>', async () => {
-    window.history.replaceState({}, '', '/?report=email_high_1');
-    route({ '/emails/email_high_1/report': () => jsonResponse(highReport()) });
+  it('hides Local Dev Login with a friendly notice when the server answers 404', async () => {
+    route({ '/auth/me': signedOut, 'POST /auth/dev-login': () => jsonResponse({ message: 'Not Found' }, 404) });
     render(<App />);
-    expect(await screen.findByTestId('band')).toHaveTextContent('HIGH');
-    expect(screen.getByTestId('score')).toHaveTextContent('100');
+    fireEvent.click(await screen.findByRole('button', { name: 'Local Dev Login' }));
+    expect(await screen.findByText(/Local dev login is turned off/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Local Dev Login' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect Gmail (Read-Only)' })).toBeInTheDocument();
+    expect(screen.queryByText(/No report was found/)).not.toBeInTheDocument();
   });
 
-  it('shows an inline error and a reset button for an unknown ?report= id', async () => {
-    window.history.replaceState({}, '', '/?report=nope');
-    route({ '/emails/nope/report': () => jsonResponse({ message: 'x' }, 404) });
+  it('shows the connected email and Gmail status, and logs out back to the login screen', async () => {
+    let out = false;
+    const fetchMock = route({
+      '/auth/me': () => (out ? signedOut() : jsonResponse(me())),
+      'POST /auth/logout': () => {
+        out = true;
+        return jsonResponse({ loggedOut: true });
+      },
+    });
     render(<App />);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/No report was found/);
-    fireEvent.click(screen.getByRole('button', { name: 'Start a new check' }));
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(await screen.findByTestId('account')).toHaveTextContent('asha@example.com');
+    expect(screen.getByTestId('gmail-status')).toHaveTextContent('Gmail connected');
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(callsTo(fetchMock, 'POST', '/auth/logout')).toHaveLength(1);
+    expect(screen.queryByTestId('account')).not.toBeInTheDocument();
+  });
+
+  it('shows a notice carried back from a cancelled Google sign-in and clears it from the URL', async () => {
+    window.history.replaceState({}, '', '/?auth_error=access_denied');
+    route({ '/auth/me': signedOut });
+    render(<App />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/cancelled/);
     expect(window.location.search).toBe('');
   });
 
-  it('surfaces a 400 from the API without hiding the input', async () => {
-    route({ '/emails/check': () => jsonResponse({ message: 'Provide a .eml file' }, 400) });
+  it('falls back to the login screen when a later call returns 401 (expired session)', async () => {
+    route({ '/auth/me': () => jsonResponse(me()), '/emails?': () => jsonResponse({ message: 'Unauthorized' }, 401) });
     render(<App />);
-    fireEvent.click(screen.getByRole('tab', { name: /Paste text/ }));
-    fireEvent.change(screen.getByLabelText(/Email text/), { target: { value: 'x' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Check pasted email' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Provide a .eml file');
-    expect(screen.getByRole('button', { name: 'Check pasted email' })).toBeEnabled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Inbox Dashboard' }));
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+});
+
+describe('App: consent', () => {
+  const consentless = () => jsonResponse(me({ consentAcceptedAt: null, consentVersion: null }));
+
+  it('asks for explicit consent when none has been given, explaining what is and is not stored', async () => {
+    route({ '/auth/me': consentless });
+    render(<App />);
+    const dialog = await screen.findByRole('dialog', { name: 'Your consent' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(within(dialog).getByText(/Read-only access/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Raw email bodies and\s+attachments are not stored/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'I agree' })).toHaveFocus();
+  });
+
+  it('records consent with POST /auth/consent { consentVersion: "v1.0" } and dismisses the dialog', async () => {
+    const fetchMock = route({
+      '/auth/me': consentless,
+      'POST /auth/consent': () => jsonResponse(me({ consentAcceptedAt: '2026-12-06T10:00:00.000Z', consentVersion: 'v1.0' })),
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'I agree' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const [, init] = callsTo(fetchMock, 'POST', '/auth/consent')[0] ?? [];
+    expect(JSON.parse(String((init as RequestInit).body))).toEqual({ consentVersion: 'v1.0' });
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+  });
+
+  it('keeps the dialog open and shows the error when saving consent fails', async () => {
+    route({ '/auth/me': consentless, 'POST /auth/consent': () => jsonResponse({ message: 'boom' }, 500) });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'I agree' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/HTTP 500/);
+    expect(screen.getByRole('button', { name: 'I agree' })).toBeEnabled();
+  });
+
+  it('declining logs the user out', async () => {
+    const fetchMock = route({ '/auth/me': consentless, 'POST /auth/logout': () => jsonResponse({ loggedOut: true }) });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Decline and log out' }));
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(callsTo(fetchMock, 'POST', '/auth/logout')).toHaveLength(1);
+  });
+
+  it('does not show the dialog once consent exists', async () => {
+    route({ '/auth/me': () => jsonResponse(me()) });
+    render(<App />);
+    await screen.findByRole('navigation', { name: 'Main' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('App: navigation', () => {
+  it('has Check Email and Inbox Dashboard tabs, starting on the checker', async () => {
+    route({ '/auth/me': () => jsonResponse(me()), '/emails?': () => jsonResponse(list([])) });
+    render(<App />);
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    const check = within(nav).getByRole('button', { name: 'Check Email' });
+    const inbox = within(nav).getByRole('button', { name: 'Inbox Dashboard' });
+    expect(check).toHaveAttribute('aria-current', 'page');
+    expect(inbox).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('tab', { name: /Paste text/ })).toBeInTheDocument();
+
+    fireEvent.click(inbox);
+    expect(inbox).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('region', { name: 'Inbox dashboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Paste text/ })).not.toBeInTheDocument();
+
+    fireEvent.click(check);
+    expect(screen.getByRole('tab', { name: /Paste text/ })).toBeInTheDocument();
   });
 });

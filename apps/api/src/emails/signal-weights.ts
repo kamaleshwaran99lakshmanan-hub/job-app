@@ -18,6 +18,8 @@ export const SIGNAL_WEIGHTS: Readonly<Record<string, number>> = {
   LLM_CORROBORATED_FEE: 30,
   LLM_CORROBORATED_SENSITIVE_ID: 25,
   HEADER_AUTH_DISABLED: 0,
+  /** Trust signal: negative points. Never lifts a fee demand out of HIGH (see RiskScoringService). */
+  OFFICIAL_ATS_MATCH: -20,
 };
 
 /** Codes produced by header authentication; these carry no points in degraded paste mode. */

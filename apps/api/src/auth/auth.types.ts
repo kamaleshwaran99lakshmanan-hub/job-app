@@ -7,6 +7,8 @@ export interface AuthUser {
 export interface HttpRequest {
   headers: Record<string, string | string[] | undefined>;
   user?: AuthUser;
+  /** Scope claim of the token that authenticated this request (undefined = full web session). */
+  authScope?: string;
 }
 
 export interface HttpResponse {
