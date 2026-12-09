@@ -6,12 +6,14 @@ import { chromium, type Browser, type BrowserContext } from 'playwright';
  */
 export async function launchBrowser(headless: boolean): Promise<Browser> {
   const executablePath = process.env.AGENT_BROWSER_PATH;
-  if (executablePath) return chromium.launch({ headless, executablePath });
+  // Keep pages running even when their window is covered by another window.
+  const args = ['--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'];
+  if (executablePath) return chromium.launch({ headless, executablePath, args });
   try {
-    return await chromium.launch({ headless, channel: 'chrome' });
+    return await chromium.launch({ headless, channel: 'chrome', args });
   } catch {
     try {
-      return await chromium.launch({ headless });
+      return await chromium.launch({ headless, args });
     } catch {
       throw new Error('No browser found. Install Google Chrome, or run: npx playwright install chromium');
     }

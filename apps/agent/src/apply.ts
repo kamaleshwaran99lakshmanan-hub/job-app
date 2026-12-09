@@ -60,7 +60,7 @@ async function firstVisible(page: Page, name: RegExp): Promise<{ frame: Frame; c
   for (const frame of page.frames()) {
     const loc = frame.getByRole('button', { name }).or(frame.getByRole('link', { name }));
     const first = loc.first();
-    if (await first.isVisible().catch(() => false)) return { frame, click: () => first.click() };
+    if (await first.isVisible().catch(() => false)) return { frame, click: () => first.click({ force: true, timeout: 8000 }) };
   }
   return null;
 }
@@ -68,9 +68,9 @@ async function firstVisible(page: Page, name: RegExp): Promise<{ frame: Frame; c
 async function submitButton(page: Page): Promise<{ click: () => Promise<void> } | null> {
   for (const frame of page.frames()) {
     const byRole = frame.getByRole('button', { name: SUBMIT }).first();
-    if (await byRole.isVisible().catch(() => false)) return { click: () => byRole.click() };
+    if (await byRole.isVisible().catch(() => false)) return { click: () => byRole.click({ force: true, timeout: 8000 }) };
     const input = frame.locator('input[type="submit"]').first();
-    if (await input.isVisible().catch(() => false)) return { click: () => input.click() };
+    if (await input.isVisible().catch(() => false)) return { click: () => input.click({ force: true, timeout: 8000 }) };
   }
   return null;
 }
@@ -78,18 +78,18 @@ async function submitButton(page: Page): Promise<{ click: () => Promise<void> } 
 async function nextButton(page: Page): Promise<{ click: () => Promise<void> } | null> {
   for (const frame of page.frames()) {
     const b = frame.getByRole('button', { name: NEXT }).first();
-    if (await b.isVisible().catch(() => false)) return { click: () => b.click() };
+    if (await b.isVisible().catch(() => false)) return { click: () => b.click({ force: true, timeout: 8000 }) };
   }
   return null;
 }
 
-async function reachForm(ctx: BrowserContext, page: Page): Promise<Page | null> {
+async function reachForm(ctx: BrowserContext, page: Page, log: (m: string) => void): Promise<Page | null> {
   const hasForm = async (p: Page): Promise<boolean> => (await collectFields(p)).filter((f) => f.kind !== 'file').length >= 3;
   if (await hasForm(page)) return page;
   const apply = await firstVisible(page, /^(apply( now| here| for this (job|role|position))?|start (your )?application|apply to this job)$/i);
   if (!apply) return null;
   const popup = ctx.waitForEvent('page', { timeout: 4000 }).catch(() => null);
-  await apply.click().catch(() => undefined);
+  await apply.click().catch((e: Error) => log(`    could not click Apply: ${e.message.split('\n')[0]}`));
   const opened = await popup;
   const target = opened ?? page;
   await target.waitForLoadState('domcontentloaded').catch(() => undefined);
@@ -131,9 +131,10 @@ export async function applyToJob(ctx: BrowserContext, job: { company: string; ti
   let form: Page | null = null;
   const hasResume = existsSync(o.cfg.resumePath);
   try {
+    await page.bringToFront().catch(() => undefined);
     await page.goto(job.url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await settle(page);
-    form = await reachForm(ctx, page);
+    form = await reachForm(ctx, page, o.log);
     if (!form) return { status: 'needs_human', reason: 'no application form found on the page', screenshots };
 
     for (let step = 1; step <= 6; step++) {
@@ -160,6 +161,7 @@ export async function applyToJob(ctx: BrowserContext, job: { company: string; ti
         await fillField(form, f, value, o.cfg.resumePath).catch((e: Error) => o.log(`    could not fill "${f.label.slice(0, 40)}": ${e.message.split('\n')[0]}`));
       }
       await shot(form, o.store, job.url, `step${step}`, screenshots);
+      await form.bringToFront().catch(() => undefined);
 
       if (o.mode === 'dry-run') {
         if (o.pauseForLook) await ask('    The form is filled in Chrome and NOT submitted. Take a look, then press Enter for the next job: ');

@@ -223,35 +223,42 @@ export async function answerQuestions(llm: LocalLlm | null, questions: Field[], 
 
 /* ---------------------------------- filling -------------------------------- */
 
+/**
+ * force: skip Playwright's "wait until the element is visible and stable" checks. Those depend on the window repainting,
+ * and Chrome stops repainting a window that is covered or minimised, which made every fill wait 30 s and fail. The
+ * elements are found by their own stamp, so nothing else is being guessed here.
+ */
+const ACT = { force: true, timeout: 8000 } as const;
+
 export async function fillField(page: Page, f: Field, value: string, resumePath: string): Promise<void> {
   const frame = page.frames()[f.frameIndex];
   if (!frame) return;
   const at = (n: number) => frame.locator(`[data-ja-idx="${n}"]`);
   switch (f.kind) {
     case 'file':
-      await at(f.idx).setInputFiles(resumePath);
+      await at(f.idx).setInputFiles(resumePath, { timeout: ACT.timeout });
       break;
     case 'checkbox':
-      await at(f.idx).check({ force: true });
+      await at(f.idx).check(ACT);
       break;
     case 'select':
-      await at(f.idx).selectOption({ label: value });
+      await at(f.idx).selectOption({ label: value }, ACT);
       break;
     case 'radio': {
       const pos = f.options.indexOf(value);
       const target = pos >= 0 ? f.optionIdxs[pos] : undefined;
-      if (target !== undefined) await at(target).check({ force: true });
+      if (target !== undefined) await at(target).check(ACT);
       break;
     }
     case 'combobox': {
       const box = at(f.idx);
-      await box.click();
-      await box.fill(value);
+      await box.click(ACT);
+      await box.fill(value, ACT);
       await page.waitForTimeout(600);
-      await box.press('Enter');
+      await box.press('Enter', { timeout: ACT.timeout });
       break;
     }
     default:
-      await at(f.idx).fill(value);
+      await at(f.idx).fill(value, ACT);
   }
 }
