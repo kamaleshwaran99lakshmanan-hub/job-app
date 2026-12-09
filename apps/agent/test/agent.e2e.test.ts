@@ -1,9 +1,11 @@
+import { execFile } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyToJob } from '../src/apply';
-import { launchBrowser } from '../src/browser';
+import { launchBrowser, newContext } from '../src/browser';
 import { parseConfig, type AgentConfig } from '../src/config';
 import { discoverJobs } from '../src/discover';
 import { LocalLlm } from '../src/llm';
@@ -52,7 +54,7 @@ describe('local agent against a fake careers site', () => {
   it('finds only the roles that match and skips senior and unrelated ones', async (t) => {
     if (!browserOk) return t.skip();
     const browser = await launchBrowser(true);
-    const ctx = await browser.newContext();
+    const ctx = await newContext(browser);
     const jobs = await discoverJobs(ctx, `${site.url}/careers`, cfg, llm);
     await browser.close();
     expect(jobs.map((j) => j.title)).toEqual(['Front-end Engineer - Bengaluru', 'Frontend Developer Intern']);
@@ -62,7 +64,7 @@ describe('local agent against a fake careers site', () => {
   it('fills the form from the profile and the local model, submits, and confirms', async (t) => {
     if (!browserOk) return t.skip();
     const browser = await launchBrowser(true);
-    const ctx = await browser.newContext();
+    const ctx = await newContext(browser);
     const store = new Store(cfg.dataDir);
     const out = await applyToJob(ctx, { company: 'Mock Co', title: 'Front-end Engineer', url: `${site.url}/jobs/1` }, { mode: 'auto', cfg, llm, store, log: () => undefined });
     await browser.close();
@@ -78,7 +80,7 @@ describe('local agent against a fake careers site', () => {
     if (!browserOk) return t.skip();
     const before = site.submissions.length;
     const browser = await launchBrowser(true);
-    const ctx = await browser.newContext();
+    const ctx = await newContext(browser);
     const out = await applyToJob(ctx, { company: 'Mock Co', title: 'Frontend Developer Intern', url: `${site.url}/jobs/4` }, { mode: 'auto', cfg, llm, store: new Store(cfg.dataDir), log: () => undefined });
     await browser.close();
     expect(out.status).toBe('needs_human');
@@ -91,7 +93,7 @@ describe('local agent against a fake careers site', () => {
     const before = site.submissions.length;
     const strict = mkCfg({ allowConsentCheckboxes: false });
     const browser = await launchBrowser(true);
-    const ctx = await browser.newContext();
+    const ctx = await newContext(browser);
     const out = await applyToJob(ctx, { company: 'Mock Co', title: 'Front-end Engineer', url: `${site.url}/jobs/1` }, { mode: 'auto', cfg: strict, llm, store: new Store(strict.dataDir), log: () => undefined });
     await browser.close();
     expect(out.status).toBe('needs_human');
@@ -103,7 +105,7 @@ describe('local agent against a fake careers site', () => {
     if (!browserOk) return t.skip();
     const before = site.submissions.length;
     const browser = await launchBrowser(true);
-    const ctx = await browser.newContext();
+    const ctx = await newContext(browser);
     const out = await applyToJob(ctx, { company: 'Mock Co', title: 'Front-end Engineer', url: `${site.url}/jobs/1` }, { mode: 'dry-run', cfg, llm, store: new Store(cfg.dataDir), log: () => undefined });
     await browser.close();
     expect(out.status).toBe('dry_run');
@@ -114,11 +116,37 @@ describe('local agent against a fake careers site', () => {
     if (!browserOk) return t.skip();
     const before = site.submissions.length;
     const browser = await launchBrowser(true);
-    const ctx = await browser.newContext();
+    const ctx = await newContext(browser);
     const out = await applyToJob(ctx, { company: 'Mock Co', title: 'Front-end Engineer', url: `${site.url}/jobs/1` }, { mode: 'auto', cfg, llm: null, store: new Store(cfg.dataDir), log: () => undefined });
     await browser.close();
     expect(out.status).toBe('needs_human');
     expect(out.reason).toMatch(/no answer for/i);
     expect(site.submissions.length).toBe(before);
+  });
+
+  // `pnpm agent` runs through tsx, which instruments functions in a way plain vitest does not. This runs the real command
+  // so a regression there (all forms looking empty) is caught here and not on someone's laptop.
+  it('works through the real command line, not only when imported by the tests', async (t) => {
+    if (!browserOk) return t.skip();
+    const before = site.submissions.filter((x) => x.path === '/jobs/1/apply').length;
+    const file = path.join(dir, 'cli.config.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        profile: { fullName: 'Kamal Kumar', email: 'kamal@example.com', phone: '+91 90000 00000', noticePeriod: 'Immediate' },
+        resumePath: path.join(dir, 'resume.pdf'),
+        targetRoles: ['Frontend Developer'],
+        companies: [{ name: 'Mock Co', careersUrl: `${site.url}/careers` }],
+        allowConsentCheckboxes: true,
+        llm: { baseUrl: llmServer.baseUrl, model: 'qwen3:8b', timeoutMs: 10_000 },
+        dataDir: path.join(dir, 'cli-data'),
+      }),
+    );
+    const cwd = path.resolve(__dirname, '..');
+    const run = promisify(execFile);
+    const { stdout } = await run('npx', ['tsx', 'src/cli.ts', 'run', '--auto', '--headless', '--config', file], { cwd, timeout: 90_000 });
+    expect(stdout).toMatch(/-> applied/);
+    expect(stdout).toMatch(/a CAPTCHA is on the page/);
+    expect(site.submissions.filter((x) => x.path === '/jobs/1/apply').length).toBe(before + 1);
   });
 });

@@ -44,7 +44,10 @@ export async function findBlockers(page: Page): Promise<string[]> {
         const q = (s: string) => document.querySelector(s);
         return { captcha: !!(q('.g-recaptcha, .h-captcha, [data-sitekey], .cf-turnstile')), password: !!q('input[type="password"]') };
       })
-      .catch(() => ({ captcha: false, password: false }));
+      .catch((err: Error) => {
+        if (!/context was destroyed|frame was detached|closed|navigat/i.test(err.message)) throw err;
+        return { captcha: false, password: false };
+      });
     if (hit.captcha && !found.includes('a CAPTCHA is on the page')) found.push('a CAPTCHA is on the page');
     if (hit.password) found.push('the page asks you to log in or create an account');
   }

@@ -126,8 +126,10 @@ export async function collectFields(page: Page): Promise<Field[]> {
     try {
       const found = await frame.evaluate(collectInPage);
       for (const f of found) out.push({ ...f, frameIndex: i });
-    } catch {
-      /* a frame that is gone or cross-origin-blocked simply contributes nothing */
+    } catch (err) {
+      // A frame that navigated away or closed while we looked simply contributes nothing. Anything else is a real
+      // bug and must be loud: swallowing it once made every form look empty.
+      if (!/context was destroyed|frame was detached|target (page, context or browser has been )?closed|navigat/i.test((err as Error).message)) throw err;
     }
   }
   return out;

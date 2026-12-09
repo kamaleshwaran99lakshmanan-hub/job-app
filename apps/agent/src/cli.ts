@@ -2,7 +2,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyToJob } from './apply';
-import { launchBrowser } from './browser';
+import { launchBrowser, newContext } from './browser';
 import { EXAMPLE_CONFIG, loadConfig, type AgentConfig } from './config';
 import { discoverJobs } from './discover';
 import { LocalLlm } from './llm';
@@ -85,7 +85,7 @@ async function run(cfg: AgentConfig, f: ReturnType<typeof flags>): Promise<void>
   if (!existsSync(cfg.resumePath)) log(`Warning: resume not found at ${cfg.resumePath}\n`);
 
   const browser = await launchBrowser(f.has('--headless') && mode === 'auto');
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await newContext(browser);
   let done = 0;
   try {
     for (const company of companies) {
