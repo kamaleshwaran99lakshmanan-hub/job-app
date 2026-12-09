@@ -15,7 +15,7 @@ pnpm --filter @job-assistant/extension build   # writes apps/extension/dist/
 3. Start the API (`pnpm --filter @job-assistant/api dev`) and sign in to the web app.
 4. Create an extension token: `POST /auth/extension-token` while signed in (the web app will get a button in Sprint 4).
    With dev login on: `curl -s -X POST localhost:3001/auth/dev-login` then `curl -s -X POST localhost:3001/auth/extension-token -H "Authorization: Bearer <token>"`.
-5. Click the extension icon, paste the API URL (default `http://localhost:3001`) and the token, press **Save & check**.
+5. Click the extension icon, paste the API URL (default `http://localhost:3001`; for the deployed app use `https://job-app-poef.onrender.com`, the Render URL, not the Vercel one) and the token, press **Save & check**.
 6. Open a Greenhouse or Lever application page and press **Prefill Current Application**.
 
 ## Safety

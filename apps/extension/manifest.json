@@ -7,6 +7,7 @@
   "permissions": ["storage", "activeTab"],
   "host_permissions": [
     "http://localhost:3001/*",
+    "https://job-app-poef.onrender.com/*",
     "https://boards.greenhouse.io/*",
     "https://job-boards.greenhouse.io/*",
     "https://jobs.lever.co/*"
