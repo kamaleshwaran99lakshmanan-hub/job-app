@@ -16,3 +16,7 @@ apps/api/src/generated/
 
 # Local resume PDFs (apps/api/.data by default)
 .data/
+
+# Local auto-apply agent: personal details and its own data
+apps/agent/agent.config.json
+.job-agent/

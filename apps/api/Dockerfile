@@ -18,6 +18,7 @@ COPY apps/api/package.json apps/api/
 # The workspace globs also match these; their manifests must exist for --frozen-lockfile to resolve.
 COPY apps/web/package.json apps/web/
 COPY apps/extension/package.json apps/extension/
+COPY apps/agent/package.json apps/agent/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @job-assistant/api...
 

@@ -14,7 +14,8 @@
     "db:migrate": "pnpm --filter @job-assistant/api exec prisma migrate dev --name init_schema",
     "db:generate": "pnpm --filter @job-assistant/api exec prisma generate",
     "db:seed": "pnpm --filter @job-assistant/api exec prisma db seed",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "agent": "pnpm --filter @job-assistant/agent start"
   },
   "devDependencies": {
     "typescript": "~5.9.3"
