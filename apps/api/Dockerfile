@@ -36,8 +36,10 @@ ENV NODE_ENV=production \
     LOG_FORMAT=json
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
-# The built-in unprivileged `node` user (uid 1000). Nothing here needs to write to the image filesystem;
-# local-disk resumes are only used when Azure Blob Storage is not configured.
+# The built-in unprivileged `node` user (uid 1000). /app itself is root-owned (WORKDIR creates it), so the
+# local-disk resume directory is created up front and handed to `node`; without it every upload is a 500.
+# This disk is ephemeral on most hosts: use Azure Blob Storage when resumes must survive a restart.
+RUN mkdir -p /app/.data/resumes && chown -R node:node /app/.data
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
