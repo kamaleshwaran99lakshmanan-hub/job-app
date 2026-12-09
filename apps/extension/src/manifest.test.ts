@@ -19,9 +19,10 @@ describe('manifest.json', () => {
     expect([...manifest.permissions].sort()).toEqual(['activeTab', 'storage']);
   });
 
-  it('only asks for the local API and the Greenhouse/Lever hosts', () => {
+  it('only asks for the local and deployed API and the Greenhouse/Lever hosts', () => {
     expect(manifest.host_permissions).toEqual([
       'http://localhost:3001/*',
+      'https://job-app-poef.onrender.com/*',
       'https://boards.greenhouse.io/*',
       'https://job-boards.greenhouse.io/*',
       'https://jobs.lever.co/*',
