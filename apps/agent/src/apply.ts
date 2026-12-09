@@ -17,6 +17,8 @@ export interface ApplyOptions {
   llm: LocalLlm | null;
   store: Store;
   log: (msg: string) => void;
+  /** Dry run only: keep the filled form open until the user presses Enter. */
+  pauseForLook?: boolean;
 }
 
 const SUBMIT = /^(submit( application)?|send application|apply( now)?|finish|complete application|submit & apply)$/i;
@@ -159,7 +161,10 @@ export async function applyToJob(ctx: BrowserContext, job: { company: string; ti
       }
       await shot(form, o.store, job.url, `step${step}`, screenshots);
 
-      if (o.mode === 'dry-run') return { status: 'dry_run', reason: stop.length ? stop.join('; ') : 'form filled, not submitted', screenshots };
+      if (o.mode === 'dry-run') {
+        if (o.pauseForLook) await ask('    The form is filled in Chrome and NOT submitted. Take a look, then press Enter for the next job: ');
+        return { status: 'dry_run', reason: stop.length ? stop.join('; ') : 'form filled, not submitted', screenshots };
+      }
 
       if (o.mode === 'review') {
         if (stop.length) o.log(`    needs you: ${stop.join('; ')}`);

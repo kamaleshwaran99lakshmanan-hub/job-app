@@ -115,10 +115,12 @@ async function run(cfg: AgentConfig, f: ReturnType<typeof flags>): Promise<void>
           return;
         }
         log(`  applying  ${job.title}`);
-        const out = await applyToJob(ctx, { company: company.name, title: job.title, url: job.url }, { mode, cfg, llm: llmProblem ? null : llm, store, log });
+        const out = await applyToJob(ctx, { company: company.name, title: job.title, url: job.url }, { mode, cfg, llm: llmProblem ? null : llm, store, log, pauseForLook: mode === 'dry-run' && Boolean(process.stdin.isTTY) });
         const sent = out.status === 'applied' || out.status === 'unconfirmed';
         store.upsert({ ...base, status: out.status, reason: out.reason, screenshots: out.screenshots, appliedAt: sent ? new Date().toISOString() : undefined });
         log(`    -> ${out.status}${out.reason ? `: ${out.reason}` : ''}`);
+        const lastShot = out.screenshots[out.screenshots.length - 1];
+        if (lastShot) log(`       screenshot: ${lastShot}`);
         if (sent) done++;
         await new Promise((r) => setTimeout(r, 1500 + Math.random() * 1500));
       }
