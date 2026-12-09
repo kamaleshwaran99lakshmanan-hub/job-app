@@ -28,7 +28,7 @@ const formFor = (id: string, extra = '') => `
   <button type="submit">Submit application</button>
 </form>`;
 
-export async function startMockSite(): Promise<MockSite> {
+export async function startMockSite(port = 0, onSubmit?: (path: string, body: Record<string, string>) => void): Promise<MockSite> {
   const submissions: MockSite['submissions'] = [];
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -44,6 +44,7 @@ export async function startMockSite(): Promise<MockSite> {
         const body: Record<string, string> = {};
         for (const m of raw.matchAll(/name="([^"]+)"(?:; filename="[^"]*")?\r\n(?:Content-Type:[^\r\n]*\r\n)?\r\n([^\r]*)/g)) body[m[1] as string] = m[2] as string;
         submissions.push({ path: url.pathname, body });
+        onSubmit?.(url.pathname, body);
         send(page('Thanks', '<h1>Thank you for applying!</h1><p>Your application has been received.</p>'));
       });
       return;
@@ -75,9 +76,9 @@ export async function startMockSite(): Promise<MockSite> {
         return send(page('Not found', 'nope'), 404);
     }
   });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const port = (server.address() as AddressInfo).port;
-  return { url: `http://127.0.0.1:${port}`, submissions, close: () => new Promise((r) => server.close(() => r())) };
+  await new Promise<void>((r) => server.listen(port, '127.0.0.1', r));
+  const bound = (server.address() as AddressInfo).port;
+  return { url: `http://127.0.0.1:${bound}`, submissions, close: () => new Promise((r) => server.close(() => r())) };
 }
 
 /** A stand-in for Ollama: answers the form questions it is sent, like a well-behaved local model. */

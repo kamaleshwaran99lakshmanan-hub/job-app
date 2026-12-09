@@ -6,6 +6,7 @@
   "description": "Local auto-apply agent: reads company career pages, fills application forms from your profile with a local model, and keeps a list of what it applied to.",
   "scripts": {
     "start": "tsx src/cli.ts",
+    "demo": "tsx test/demo.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
