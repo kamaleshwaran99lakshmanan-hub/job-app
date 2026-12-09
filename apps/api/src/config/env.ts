@@ -20,6 +20,8 @@ export const EnvSchema = z
       .default('true')
       .transform((v) => v === 'true' || v === '1'),
   ),
+  // Per-request LLM timeout. Free hosted models can take well over 15 s, so this is tunable.
+  LLM_TIMEOUT_MS: blankToUndefined(z.coerce.number().int().min(1000).max(120000).default(15000)),
   TOKEN_ENCRYPTION_KEY: z.string().optional(),
   NODE_ENV: blankToUndefined(z.enum(['development', 'test', 'production']).default('development')),
   // Google OAuth (read-only Gmail). All optional: the app runs without Google credentials.

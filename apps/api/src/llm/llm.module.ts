@@ -6,7 +6,7 @@ import { LlmService } from './llm.service';
 import { OpenAiCompatibleClient } from './openai-compatible.client';
 import { LLM_CLIENT, LLM_SETTINGS, type LlmSettings } from './llm.types';
 
-export const LLM_TIMEOUT_MS = 15_000;
+export const DEFAULT_LLM_TIMEOUT_MS = 15_000;
 
 @Module({
   providers: [
@@ -16,7 +16,7 @@ export const LLM_TIMEOUT_MS = 15_000;
       useFactory: (config: ConfigService<Env, true>): LlmSettings => ({
         enabled: config.get('LLM_ENABLED', { infer: true }),
         model: config.get('LLM_MODEL', { infer: true }),
-        timeoutMs: LLM_TIMEOUT_MS,
+        timeoutMs: config.get('LLM_TIMEOUT_MS', { infer: true }),
       }),
     },
     {
@@ -27,7 +27,7 @@ export const LLM_TIMEOUT_MS = 15_000;
           new OpenAI({
             baseURL: config.get('LLM_BASE_URL', { infer: true }),
             apiKey: config.get('LLM_API_KEY', { infer: true }),
-            timeout: LLM_TIMEOUT_MS,
+            timeout: config.get('LLM_TIMEOUT_MS', { infer: true }),
             maxRetries: 0,
           }),
         ),
